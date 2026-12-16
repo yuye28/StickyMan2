@@ -43,7 +43,7 @@ service cloud.firestore {
         return n().diff(o()).affectedKeys().hasOnly(keys.concat(['op','rev','updated']));
       }
       function validInit() {
-        return n().op == 'init' && n().pts is int && n().pts >= 0 && n().pts <= 300
+        return n().op == 'init' && n().pts is int && n().pts >= 0 && n().pts <= 400
           && n().owned == ['classic'] && n().eq == 'classic' && n().best == 0
           && n().keys().hasOnly(['op','pts','owned','eq','best','nick','rev','updated'])
           && (!('nick' in n()) || (n().nick is string && n().nick.size() <= 14));
@@ -63,6 +63,13 @@ service cloud.firestore {
           && n().pts == o().pts - prices()[n().bought]
           && n().eq == n().bought;
       }
+      function validProfile() {
+        return only(['nick','bio','avatar']) && n().op == 'profile'
+          && n().nick is string && n().nick.size() >= 3 && n().nick.size() <= 14
+          && (!('bio' in n()) || (n().bio is string && n().bio.size() <= 120))
+          && (!('avatar' in n()) || (n().avatar is string && n().avatar.size() <= 12000
+              && (n().avatar == '' || n().avatar.matches('data:image/jpeg;base64,.*'))));
+      }
       function validEquip() { return only(['eq']) && n().op == 'equip' && n().eq in o().owned; }
       function validNick()  { return only(['nick']) && n().op == 'nick'
                                      && n().nick is string && n().nick.size() <= 14; }
@@ -70,14 +77,14 @@ service cloud.firestore {
       allow read:   if ok();
       allow create: if ok() && stamped() && validInit();
       allow update: if ok() && stamped()
-                    && (validWin() || validBuy() || validEquip() || validNick());
+                    && (validWin() || validBuy() || validEquip() || validNick() || validProfile());
     }
   }
 }
 ```
 
 Con queste regole il server accetta solo mosse possibili nel gioco: una vittoria (al massimo +90 punti e non più di una
-ogni 10 secondi), un acquisto al prezzo esatto, il cambio di skin tra quelle possedute, il cambio nome.
+ogni 10 secondi), un acquisto al prezzo esatto, il cambio di skin tra quelle possedute, il cambio nome, il salvataggio del profilo (nome, bio, foto piccola).
 Se qualcuno cambia i punti dalla console del browser, il salvataggio viene rifiutato dal server e il gioco ripristina i
 dati veri dell'account. Il record (`best`) può solo migliorare e non scende sotto 5 secondi.
 
@@ -93,9 +100,32 @@ resta spento (le regole sopra lo bloccano anche sul server). Le email partono da
 Puoi cambiare testo e mittente in **Authentication → Modelli**.
 
 Come funziona la sincronizzazione: i punti, le skin e il record del tuo account stanno nel cloud. Alla prima registrazione
-il gioco trasferisce i progressi fatti sul dispositivo fino a un massimo di 300 punti (le skin comprate vengono riconvertite
+il gioco regala **100 punti di benvenuto** e trasferisce i progressi fatti sul dispositivo fino a un massimo di altri 300 punti (le skin comprate vengono riconvertite
 in punti). Se accedi a un account che esiste già, valgono i dati dell'account. Il gioco invia una richiesta a ogni vittoria,
 acquisto, cambio skin o cambio nome.
+
+## 3. Multiplayer online con il server su Render
+
+Il server delle stanze è nella cartella `server/` (nessuna dipendenza, solo Node). Dà tre modalità:
+**contro i bot** (nessun server), **partita veloce** (il server mette insieme giocatori con la stessa difficoltà, parte da sola
+dopo qualche secondo, mappa a caso) e **stanza privata** (codice di 4 lettere da dare agli amici).
+
+1. Su Render: **New → Web Service**, scegli lo stesso repository.
+2. Compila così:
+   - **Root Directory:** `server`
+   - **Runtime:** Node
+   - **Build Command:** `npm install`
+   - **Start Command:** `node server.js`
+   - **Instance Type:** Free
+3. In **Environment** aggiungi la variabile `ALLOWED_ORIGINS` con l'indirizzo del tuo sito (quello dello Static Site, per esempio
+   `https://stickyman2-xxxx.onrender.com`, senza `/` finale). Così solo il tuo gioco può usare il server.
+4. Crea il servizio. Quando è **Live**, copia il suo indirizzo (tipo `https://stickyman2-server.onrender.com`).
+5. Apri `config.js` e scrivi quell'indirizzo in `window.YUYE_SERVER = "..."`. Salva (commit).
+6. Apri il gioco: nel menu compare **Partita veloce**. Per provare serve un secondo telefono o una finestra anonima.
+
+Nota sul piano gratuito: dopo 15 minuti senza giocatori Render mette il server a dormire. La prima connessione dopo la pausa
+può richiedere fino a un minuto: il gioco lo sveglia appena apri la pagina e mostra un messaggio mentre aspetta.
+Per tenerlo sempre pronto serve un piano a pagamento.
 
 ## Limiti da conoscere
 
@@ -105,5 +135,8 @@ acquisto, cambio skin o cambio nome.
   totale richiede che la gara sia verificata dal server (Cloud Functions, piano Blaze). Finché non c'è una classifica
   pubblica, chi bara danneggia solo se stesso. I progressi salvati solo sul dispositivo (senza account) si possono
   sempre modificare.
-- **Online con stanze:** non funziona fuori da Claude. Serve un server (Firebase Realtime Database, Supabase o WebSocket).
+- **Online:** lo stato delle gare passa dal server delle stanze senza controlli: un giocatore esperto potrebbe teletrasportarsi nella
+  propria gara. I punti però restano protetti dalle regole di Firestore (massimo 90 per vittoria, una ogni 10 secondi).
+- **Bonus di benvenuto:** i 100 punti si ricevono una volta per account. Chi crea tanti account con email diverse può ripetere il bonus.
+- I nomi utente non sono unici.
 - Per aggiungerlo alla Home del telefono: apri il link nel browser e scegli "Aggiungi a Home".

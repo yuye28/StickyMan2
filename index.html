@@ -26,7 +26,7 @@ h1{font-family:var(--font-display);font-weight:400;font-size:2.5rem;line-height:
 h2{font-family:var(--font-display);font-weight:400;font-size:1.3rem;margin:0 0 10px}
 p{margin:0 0 12px;line-height:1.4;color:var(--ink2)}
 label{display:block;font-weight:800;font-size:.8rem;letter-spacing:.06em;text-transform:uppercase;color:var(--ink2);margin:14px 0 6px}
-input[type=text],input[type=email],input[type=password],select{width:100%;box-sizing:border-box;font:inherit;font-weight:700;padding:10px 12px;border:2px solid var(--ink);border-radius:10px;background:#fff;color:var(--ink)}
+input[type=text],input[type=email],input[type=password],textarea,select{width:100%;box-sizing:border-box;font:inherit;font-weight:700;padding:10px 12px;border:2px solid var(--ink);border-radius:10px;background:#fff;color:var(--ink)}
 button{font:inherit;font-weight:800;color:var(--ink);background:linear-gradient(180deg,#fff,#eeeaff);border:2px solid var(--ink);border-radius:12px;padding:11px 14px;cursor:pointer;box-shadow:0 4px 0 var(--ink);transition:transform .08s,box-shadow .08s}
 button:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
@@ -46,10 +46,17 @@ li.pl .dot{width:14px;height:14px;border-radius:50%;border:2px solid var(--ink);
 li.pl .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 li.pl .tm{font-variant-numeric:tabular-nums;color:var(--ink2)}
 li.pl.me{border-color:var(--ink)}
-.tb{position:absolute;top:8px;z-index:5;padding:6px 10px;font-size:.8rem;box-shadow:0 3px 0 var(--ink)}
-#menuBtn{right:max(10px,env(safe-area-inset-right,0px))}
-#sndBtn{right:calc(max(10px,env(safe-area-inset-right,0px)) + 84px)}
+.tb{padding:6px 10px;font-size:.8rem;box-shadow:0 3px 0 var(--ink);display:flex;align-items:center;gap:6px}
+#topR{position:absolute;top:8px;right:max(10px,env(safe-area-inset-right,0px));z-index:5;display:flex;gap:8px;align-items:center}
+#menuBtn:not([hidden])+#accChip{display:none}
+#accChip{max-width:150px}#accChip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.av{width:22px;height:22px;border-radius:50%;object-fit:cover;border:2px solid var(--ink);flex:none;background:#fff}
+li.pl .av{width:28px;height:28px}
 .hint{font-size:.85rem;color:var(--ink2)}
+textarea{resize:none;font:inherit}
+.avbig{width:84px;height:84px;border-radius:50%;object-fit:cover;border:3px solid var(--ink);background:#fff;display:flex;align-items:center;justify-content:center;font-size:2rem;font-weight:800;flex:none}
+.prof{display:flex;align-items:center;gap:14px;margin:8px 0 6px}
+.bonus{background:var(--soft);border:2px dashed var(--accent);border-radius:12px;padding:8px 10px;margin:8px 0;font-weight:700;font-size:.9rem}
 .best{font-weight:800;color:var(--ink)}
 .credit{margin:16px 0 0;text-align:center;font-size:.7rem;font-weight:700;letter-spacing:.08em;color:var(--ink2);opacity:.75}
 .shophead{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:6px}
@@ -73,8 +80,11 @@ li.pl.me{border-color:var(--ink)}
 </head>
 <body>
 <canvas id="cv" aria-label="Pista di gara"></canvas>
-<button class="tb" id="sndBtn" aria-pressed="true">Audio: sì</button>
-<button class="tb" id="menuBtn" hidden>Menu</button>
+<div id="topR">
+  <button class="tb" id="sndBtn" aria-pressed="true">Audio: sì</button>
+  <button class="tb" id="menuBtn" hidden>Menu</button>
+  <button class="tb" id="accChip" hidden><img class="av" id="chipImg" alt="" hidden><span id="chipTxt">Accedi</span></button>
+</div>
 
 <div class="ov" id="menu">
   <div class="card">
@@ -92,11 +102,13 @@ li.pl.me{border-color:var(--ink)}
       <button data-l="3" aria-pressed="false">Difficile</button>
     </div>
     <p class="hint" id="lvlInfo" style="margin-top:8px"></p>
-    <div class="row"><button class="primary" id="goSolo">Gioca contro l'IA</button></div>
+    <div class="row"><button class="primary" id="goSolo">Gioca contro i bot</button></div>
     <hr>
     <h2>Online</h2>
-    <div class="row"><button id="mkRoom" disabled>Crea stanza</button></div>
-    <label for="roomCode">Oppure entra con un codice</label>
+    <div class="row"><button class="primary" id="quickOn" hidden disabled>Partita veloce (trova giocatori)</button></div>
+    <p class="hint" id="quickInfo" hidden style="margin:6px 0 10px">Ti metto in una gara con altri giocatori che hanno scelto la stessa difficoltà.</p>
+    <div class="row"><button id="mkRoom" disabled>Crea stanza privata</button></div>
+    <label for="roomCode">Oppure entra in una stanza con un codice</label>
     <div class="row">
       <input type="text" id="roomCode" maxlength="6" placeholder="es. KTBM" autocomplete="off" style="flex:2 1 120px">
       <button id="joinRoom" disabled>Entra</button>
@@ -104,7 +116,6 @@ li.pl.me{border-color:var(--ink)}
     <div class="msg" id="onMsg">Connessione online in corso...</div>
     <hr>
     <div class="row"><button id="openShop">Negozio skin</button><button id="gfxBtn">Grafica: automatica</button></div>
-    <div class="row" style="margin-top:10px"><button id="openAcc" hidden>Account e salvataggio</button></div>
     <p class="hint" id="accInfo" style="margin:8px 0 0"></p>
     <p class="credit">Fatto da Yuye</p>
   </div>
@@ -112,8 +123,8 @@ li.pl.me{border-color:var(--ink)}
 
 <div class="ov" id="lobby" hidden>
   <div class="card">
-    <h2>Stanza online</h2>
-    <p>Fai entrare gli amici con questo codice.</p>
+    <h2 id="lobbyTitle">Stanza online</h2>
+    <p id="lobbyHelp">Fai entrare gli amici con questo codice.</p>
     <div class="code" id="lobbyCode">----</div>
     <ol id="lobbyList"></ol>
     <div id="hostOpts">
@@ -130,6 +141,7 @@ li.pl.me{border-color:var(--ink)}
     <div class="hint" id="lobbyNote"></div>
     <div class="row" style="margin-top:12px">
       <button class="primary" id="startOn" disabled>Avvia gara</button>
+      <button id="quickBots" hidden>Gioca con i bot</button>
       <button id="leaveOn">Esci</button>
     </div>
   </div>
@@ -139,6 +151,7 @@ li.pl.me{border-color:var(--ink)}
   <div class="card wide">
     <div class="shophead"><h2 style="margin:0">Negozio skin</h2><div class="pts"><span id="shopPts">0</span> punti</div></div>
     <p class="hint">Vinci gare per guadagnare punti. Più è alta la difficoltà, più punti ricevi.</p>
+    <p class="msg" id="shopMsg"></p>
     <div class="grid" id="shopGrid"></div>
     <div class="row"><button id="shopBack">Indietro</button></div>
   </div>
@@ -149,6 +162,9 @@ li.pl.me{border-color:var(--ink)}
     <h2>Account</h2>
     <p class="hint">Con un account i tuoi punti e le tue skin restano salvati anche se cambi telefono.</p>
     <div id="accIn">
+      <p class="bonus">Registrati con l'email e ricevi 100 punti gratis per il negozio.</p>
+      <label for="accName">Nome utente (solo per registrarti)</label>
+      <input type="text" id="accName" maxlength="14" autocomplete="nickname">
       <label for="accEmail">Email</label>
       <input type="email" id="accEmail" autocomplete="email" inputmode="email">
       <label for="accPass">Password</label>
@@ -166,8 +182,20 @@ li.pl.me{border-color:var(--ink)}
       <div class="row" style="margin-top:10px"><button id="accLogout2">Esci</button></div>
     </div>
     <div id="accOut" hidden>
-      <p class="best">Collegato come <span id="accWho"></span></p>
-      <div class="row"><button id="accLogout">Esci dall'account</button></div>
+      <div class="prof">
+        <img id="profImg" class="avbig" alt="" hidden><div class="avbig" id="profPh">?</div>
+        <div style="display:flex;flex-direction:column;gap:8px;min-width:0">
+          <button id="profPick">Cambia foto</button><button id="profDel">Togli foto</button>
+          <input type="file" id="profFile" accept="image/*" hidden>
+        </div>
+      </div>
+      <p class="hint" style="margin:0 0 4px">Collegato come <span id="accWho"></span> · <b><span id="accPts">0</span> punti</b></p>
+      <label for="profName">Nome utente (3-14 caratteri)</label>
+      <input type="text" id="profName" maxlength="14" autocomplete="off">
+      <label for="profBio">Bio (facoltativa)</label>
+      <textarea id="profBio" maxlength="120" rows="3" placeholder="Scrivi qualcosa su di te"></textarea>
+      <div class="row" style="margin-top:12px"><button class="primary" id="profSave">Salva profilo</button></div>
+      <div class="row" style="margin-top:10px"><button id="accLogout">Esci dall'account</button></div>
     </div>
     <div class="msg" id="accMsg"></div>
     <div class="row" style="margin-top:12px"><button id="accBack">Indietro</button></div>
@@ -189,6 +217,7 @@ li.pl.me{border-color:var(--ink)}
 
 <script src="config.js"></script>
 <script src="account.js"></script>
+<script src="net.js"></script>
 <script>
 "use strict";
 /* ---------- costanti del mondo ---------- */
@@ -399,14 +428,15 @@ let CW=0,CH=0,DPR=1,S=1,zNow=1,shake=0,camY=0,Q=2,vig=null,fAvg=16,lastQ=0;
 let mode="menu", phase="idle";           // phase: idle | count | run | done
 let me=null, bots=[], level=2, mapIdx=0, raceLvl=2, raceMap=0, web=false, parts=[], trails={}, flakes=[], RS=[], PC=[], rewarded=false;
 let countT=0, runStart=0, camX=-80, lastNow=0, lastPres=0, resT=0, lastCount=0;
+let quickMode=false, quickT2=0, quickLeft=0;
 let roomCap=null, room=null, usingLobby=false, offPeers=null, roomName="", joinT=0, lastRd=0, myPeer=null, roster=[], rem={}, lateNote=false;
 let nick="";
 const STARS=Array.from({length:60},(_,i)=>({x:(i*97%100)/100,y:((i*53)%100)/100*.55,r:i%5===0?1.6:1}));
 
-let SAVE={pts:0,owned:["classic"],eq:"classic",best:0,nick:"",gfx:"auto",rev:0,uid:""};
+let SAVE={pts:0,owned:["classic"],eq:"classic",best:0,nick:"",gfx:"auto",rev:0,uid:"",bio:"",av:""};
 try{
   const s=JSON.parse(localStorage.getItem("yuye-save")||"null");
-  if(s&&typeof s.pts==="number") SAVE={pts:s.pts|0,owned:(s.owned||[]).filter(id=>SK[id]),eq:SK[s.eq]?s.eq:"classic",best:+s.best||0,nick:String(s.nick||""),gfx:["auto","high","low"].includes(s.gfx)?s.gfx:"auto",rev:+s.rev||0,uid:String(s.uid||"")};
+  if(s&&typeof s.pts==="number") SAVE={pts:s.pts|0,owned:(s.owned||[]).filter(id=>SK[id]),eq:SK[s.eq]?s.eq:"classic",best:+s.best||0,nick:String(s.nick||""),gfx:["auto","high","low"].includes(s.gfx)?s.gfx:"auto",rev:+s.rev||0,uid:String(s.uid||""),bio:String(s.bio||"").slice(0,120),av:(typeof s.av==="string"&&s.av.startsWith("data:image/")&&s.av.length<12000)?s.av:""};
 }catch(e){}
 if(!SAVE.owned.includes("classic")) SAVE.owned.push("classic");
 if(!SAVE.owned.includes(SAVE.eq)) SAVE.eq="classic";
@@ -672,12 +702,16 @@ function setOnMsg(t){$("onMsg").textContent=t||""}
 function refreshOnline(){
   const ok=!!roomCap;
   $("mkRoom").disabled=!ok; $("joinRoom").disabled=!ok;
+  const q=!!(roomCap&&roomCap.quick); $("quickOn").hidden=!q; $("quickInfo").hidden=!q; $("quickOn").disabled=!ok;
   setOnMsg(ok?"":"L'online non è disponibile in questa versione: serve un server per le stanze.");
 }
 (function(){
-  const p=(window.claude&&window.claude.use)?window.claude.use("room"):Promise.resolve(null);
-  p.then(r=>{roomCap=r;refreshOnline();}).catch(()=>{roomCap=null;refreshOnline();});
-  setTimeout(()=>{if(!roomCap&&$("onMsg").textContent.startsWith("Connessione"))refreshOnline();},8000);
+  if(window.YuyeNet){
+    const st=t=>setOnMsg(t);
+    roomCap={net:true,join:n=>YuyeNet.join(String(n).replace(/^pista-/,""),st),quick:l=>YuyeNet.quick(l,st)};
+    YuyeNet.wake();
+  }
+  refreshOnline();
 })();
 function genCode(){const a="BCDFGHKLMNPRSTVZ";let s="";for(let i=0;i<4;i++)s+=a[Math.floor(Math.random()*a.length)];return s}
 function peersOf(){
@@ -693,11 +727,26 @@ async function enterRoom(code){
   setOnMsg("Entro nella stanza...");
   let r=null;
   try{r=await roomCap.join("pista-"+code);}catch(e){r=null;}
+  if(!r&&roomCap.net){setOnMsg("Non riesco a collegarmi al server (o la stanza è piena). Riprova tra poco.");return;}
   usingLobby=!r; room=r||roomCap;          // se la stanza privata non è disponibile uso quella comune, filtrata dal codice
+  openLobbyUI(room,room.code||code,false);
+}
+async function enterQuick(){
+  audioInit();
+  if(!roomCap||!roomCap.quick) return;
+  setOnMsg("Cerco una partita...");
+  let r=null;
+  try{r=await roomCap.quick(level);}catch(e){r=null;}
+  if(!r){setOnMsg("Non riesco a collegarmi al server. Riprova tra poco.");return;}
+  usingLobby=false; openLobbyUI(r,r.code,true);
+}
+function openLobbyUI(r,code,quick){
+  room=r; quickMode=quick; quickT2=0; quickLeft=0;
   roomName=code; mode="online"; phase="idle"; joinT=performance.now(); lastRd=0; myPeer=null; roster=[]; rem={}; lateNote=false;
-  pres({code:roomName,nm:getNick(),rd:0,st:"lobby",x:null,y:null,ax:null,f:null,r:0,d:0,sk:SAVE.eq,mp:mapIdx,lv:level});
+  pres({code:roomName,nm:getNick(),rd:0,st:"lobby",x:null,y:null,ax:null,f:null,r:0,d:0,sk:SAVE.eq,mp:mapIdx,lv:level,av:SAVE.av||""});
   offPeers=room.onPeers(onPeers,()=>{});
   hideAll(); $("lobby").hidden=false; $("lobbyCode").textContent=code.toUpperCase(); setOnMsg("");
+  $("results").hidden=true;
   renderLobby();
 }
 function leaveRoom(){
@@ -706,7 +755,7 @@ function leaveRoom(){
     if(usingLobby){pres({code:null,x:null,y:null,ax:null,f:null,r:null,rd:null,ro:null,st:null,d:null,sk:null,mp:null,lv:null});}
     else{try{const r=room.leave();if(r&&r.catch)r.catch(()=>{});}catch(e){}}
   }
-  room=null;rem={};usingLobby=false;
+  room=null;rem={};usingLobby=false;quickMode=false;quickT2=0;
 }
 function onPeers(){
   if(!room) return;
@@ -731,26 +780,42 @@ function renderLobby(){
     const li=document.createElement("li");li.className="pl"+(p.sameTab?" me":"");
     const d=document.createElement("span");d.className="dot";d.style.background=COLORS_ROSTER[i%COLORS_ROSTER.length];
     const n=document.createElement("span");n.className="nm";n.textContent=(p.presence.nm||"Giocatore")+(p.sameTab?" (tu)":"");
-    li.append(d,n);
-    if(i===0){const t=document.createElement("span");t.className="tm";t.textContent="host";li.append(t);}
+    li.append(d);
+    if(typeof p.presence.av==="string"&&p.presence.av.startsWith("data:image/")){const im=document.createElement("img");im.className="av";im.alt="";im.src=p.presence.av;li.append(im);}
+    li.append(n);
+    if(i===0&&!quickMode){const t=document.createElement("span");t.className="tm";t.textContent="host";li.append(t);}
     ul.append(li);
   });
   const h=hostPeer(list), amHost=!!(h&&h.sameTab);
   const conn=typeof room.connected==="function"?room.connected():true;
   const ready=performance.now()-joinT>2000&&conn;
-  $("startOn").hidden=!amHost; $("startOn").disabled=!ready||!list.length;
-  $("hostOpts").hidden=!amHost;
+  $("startOn").hidden=!amHost||quickMode; $("startOn").disabled=!ready||!list.length;
+  $("hostOpts").hidden=!amHost||quickMode;
+  $("lobbyTitle").textContent=quickMode?"Partita veloce":"Stanza online";
+  $("lobbyHelp").textContent=quickMode?"Cerco altri giocatori con la tua stessa difficoltà. La mappa viene scelta a caso.":"Fai entrare gli amici con questo codice.";
+  $("lobbyCode").hidden=quickMode;
+  $("quickBots").hidden=!(quickMode&&list.length<2&&performance.now()-joinT>12000);
   const hm=amHost?mapIdx:(h?h.presence.mp|0:0), hl=amHost?level:(h&&LV[h.presence.lv]?h.presence.lv:2);
   $("lobbyInfo").textContent="Mappa: "+MAPS[hm].name+"  ·  "+LV[hl].name;
   $("lobbyNote").textContent=!conn?"Connessione in corso...":lateNote?"Gara in corso. Entrerai nella prossima.":
+    quickMode?(list.length<2?"Aspetto altri giocatori... Se nessuno arriva puoi giocare con i bot.":"Giocatori: "+list.length+"/"+COLORS_ROSTER.length+(quickLeft?". Si parte tra "+quickLeft+" s.":". Si parte a breve.")):
     amHost?(list.length<2?"Aspetto gli amici. Puoi partire anche da solo.":"Quando sono tutti dentro, avvia la gara."):"Aspetta che l'host avvii la gara.";
 }
-function hostStart(){
+function hostStart(mp){
   if(!room) return;
   const list=peersOf().sort((a,b)=>a.peer<b.peer?-1:1).slice(0,COLORS_ROSTER.length);
-  pres({rd:lastRd+1,ro:list.map(p=>p.peer).join(","),st:"count",mp:mapIdx,lv:level});
+  pres({rd:lastRd+1,ro:list.map(p=>p.peer).join(","),st:"count",mp:(typeof mp==="number"?mp:mapIdx),lv:level});
 }
-setInterval(()=>{if(room&&phase==="idle"&&!$("lobby").hidden)renderLobby()},700);
+function quickTick(){
+  if(!quickMode||!room||phase!=="idle"||$("lobby").hidden) return;
+  const list=peersOf(), n=list.length, now=performance.now();
+  if(n>=2){if(!quickT2)quickT2=now;}else quickT2=0;
+  const wait=n>=COLORS_ROSTER.length?1500:7000;
+  quickLeft=quickT2?Math.max(0,Math.ceil((wait-(now-quickT2))/1000)):0;
+  const h=hostPeer(list);
+  if(h&&h.sameTab&&quickT2&&now-quickT2>=wait&&now-joinT>2000){quickT2=0;hostStart(Math.floor(Math.random()*MAPS.length));}
+}
+setInterval(()=>{quickTick();if(room&&phase==="idle"&&!$("lobby").hidden)renderLobby()},700);
 
 /* ---------- ordine di arrivo e punti ---------- */
 function dotCol(r){const s=SK[r.sk];return (s&&s.body)||r.col}
@@ -799,8 +864,10 @@ function renderResults(){
   $("resPts").textContent="+"+lastWon+" punti  ·  Totale: "+SAVE.pts;
   if(mode==="online"){
     const h=hostPeer(peersOf()), amHost=!!(h&&h.sameTab);
+    if(quickMode){$("again").textContent="Un'altra partita";$("again").hidden=false;$("resNote").textContent="";}
+    else{
     $("again").textContent="Nuova gara"; $("again").hidden=!amHost;
-    $("resNote").textContent=amHost?"Quando sono arrivati tutti, avvia un'altra gara.":"Aspetta che l'host avvii una nuova gara.";
+    $("resNote").textContent=amHost?"Quando sono arrivati tutti, avvia un'altra gara.":"Aspetta che l'host avvii una nuova gara.";}
     $("toMenu").textContent="Esci";
   }else{
     $("again").hidden=false;$("again").textContent="Rigioca";$("resNote").textContent="";$("toMenu").textContent="Menu";
@@ -810,6 +877,7 @@ function renderResults(){
 /* ---------- negozio ---------- */
 function openShop(){hideAll();$("shop").hidden=false;renderShop();}
 function renderShop(){
+  const keep=$("shop").scrollTop;
   $("shopPts").textContent=SAVE.pts;
   const g=$("shopGrid");g.textContent="";
   for(const sk of SKINS){
@@ -827,6 +895,7 @@ function renderShop(){
       b.addEventListener("click",()=>{if(SAVE.pts>=sk.price){SAVE.pts-=sk.price;SAVE.owned.push(sk.id);SAVE.eq=sk.id;persist();if(typeof cloudOp==="function")cloudOp({op:"buy",bought:sk.id,owned:SAVE.owned.slice(),pts:SAVE.pts,eq:SAVE.eq});sfx("buy");renderShop();}});}
     d.append(b);g.append(d);
   }
+  $("shop").scrollTop=keep;
 }
 
 /* ---------- aggiornamento ---------- */
@@ -1170,6 +1239,8 @@ window.addEventListener("keyup",e=>{if(e.code==="Space"||e.code==="ArrowUp")web=
 /* ---------- pulsanti ---------- */
 $("goSolo").addEventListener("click",()=>{mode="solo";startRace();});
 $("mkRoom").addEventListener("click",()=>enterRoom(genCode()));
+$("quickOn").addEventListener("click",enterQuick);
+$("quickBots").addEventListener("click",()=>{leaveRoom();mode="solo";startRace();});
 $("joinRoom").addEventListener("click",()=>enterRoom($("roomCode").value));
 $("roomCode").addEventListener("keydown",e=>{if(e.key==="Enter")enterRoom($("roomCode").value)});
 $("startOn").addEventListener("click",hostStart);
@@ -1188,6 +1259,7 @@ $("gfxBtn").textContent="Grafica: "+GL[gfx];
 $("shopBack").addEventListener("click",()=>{$("shop").hidden=true;$("menu").hidden=false;showBest();});
 $("again").addEventListener("click",()=>{
   if(mode==="solo"){$("results").hidden=true;startRace();}
+  else if(quickMode){leaveRoom();$("results").hidden=true;$("menuBtn").hidden=true;enterQuick();}
   else hostStart();
 });
 
@@ -1199,18 +1271,32 @@ let cloudQ=Promise.resolve(), cloudNick="";
 function accMsg(t,ok){const m=$("accMsg");m.textContent=t||"";m.style.color=ok?"var(--good)":"var(--accent)";}
 function errText(e){
   const c=(e&&e.code)||"";
-  const T={"auth/invalid-email":"Email non valida.","auth/missing-email":"Scrivi la tua email.","auth/missing-password":"Scrivi la password.","auth/weak-password":"Password troppo corta (almeno 6 caratteri).","auth/email-already-in-use":"Questa email ha già un account. Usa Accedi.","auth/user-not-found":"Account non trovato.","auth/wrong-password":"Password sbagliata.","auth/invalid-credential":"Email o password sbagliate.","auth/too-many-requests":"Troppi tentativi. Riprova tra poco.","auth/network-request-failed":"Nessuna connessione.","x/unverified":"Email non ancora confermata. Apri il link che ti ho inviato (anche nello spam).","permission-denied":"Il server ha rifiutato l'operazione. Controlla le regole di Firestore."};
+  const T={"auth/invalid-email":"Email non valida.","auth/missing-email":"Scrivi la tua email.","auth/missing-password":"Scrivi la password.","auth/weak-password":"Password troppo corta (almeno 6 caratteri).","auth/email-already-in-use":"Questa email ha già un account. Usa Accedi.","auth/user-not-found":"Account non trovato.","auth/wrong-password":"Password sbagliata.","auth/invalid-credential":"Email o password sbagliate.","auth/too-many-requests":"Troppi tentativi. Riprova tra poco.","auth/network-request-failed":"Nessuna connessione.","x/name":"Scegli un nome utente di 3-14 caratteri.","x/unverified":"Email non ancora confermata. Apri il link che ti ho inviato (anche nello spam).","permission-denied":"Il server ha rifiutato l'operazione. Controlla le regole di Firestore."};
   return T[c]||("Errore: "+(c||(e&&e.message)||"sconosciuto"));
 }
 function accRender(){
   const u=ACC.user;
-  $("openAcc").hidden=!ACC.enabled;
-  $("accInfo").textContent=!ACC.enabled?"":(u?(u.emailVerified?"Account: "+u.email+" · salvataggio attivo":"Account: "+u.email+" · conferma l'email per attivare il salvataggio"):"Senza account i progressi restano solo su questo dispositivo.");
   const ver=!!(u&&u.emailVerified);
+  $("accChip").hidden=!ACC.enabled;
+  $("accInfo").textContent=!ACC.enabled?"":(u?(ver?"":"Conferma l'email per attivare il salvataggio."):"Accedi in alto a destra per salvare i progressi e ricevere 100 punti gratis.");
+  const cn=$("chipTxt"), ci=$("chipImg");
+  cn.textContent=ver?(SAVE.nick||"Account"):(u?"Conferma email":"Accedi");
+  if(ver&&SAVE.av){ci.src=SAVE.av;ci.hidden=false;}else ci.hidden=true;
+  profRender();
   $("accIn").hidden=!!u; $("accVerify").hidden=!(u&&!ver); $("accOut").hidden=!ver;
   $("accWho").textContent=u?u.email:""; $("accVMail").textContent=u?u.email:"";
 }
+function profRender(){
+  const u=ACC.user; if(!u||!u.emailVerified) return;
+  const im=$("profImg"), ph=$("profPh");
+  if(SAVE.av){im.src=SAVE.av;im.hidden=false;ph.hidden=true;}else{im.hidden=true;ph.hidden=false;ph.textContent=(SAVE.nick||"?").slice(0,1).toUpperCase();}
+  if(document.activeElement!==$("profName")) $("profName").value=SAVE.nick||"";
+  if(document.activeElement!==$("profBio")) $("profBio").value=SAVE.bio||"";
+  $("accPts").textContent=SAVE.pts;
+}
+const WELCOME=100;
 function applyCloud(c){
+  SAVE.bio=String(c.bio||"").slice(0,120); SAVE.av=(typeof c.avatar==="string"&&c.avatar.startsWith("data:image/"))?c.avatar:"";
   SAVE.pts=c.pts|0; SAVE.owned=(Array.isArray(c.owned)?c.owned:[]).filter(id=>SK[id]); if(!SAVE.owned.includes("classic"))SAVE.owned.push("classic");
   SAVE.eq=SK[c.eq]&&SAVE.owned.includes(c.eq)?c.eq:"classic"; SAVE.best=+c.best||0;
   cloudNick=String(c.nick||""); if(cloudNick){SAVE.nick=cloudNick.slice(0,14);nick=SAVE.nick;$("nick").value=nick;}
@@ -1226,12 +1312,12 @@ async function cloudSync(u){
       if(!SAVE.uid&&(SAVE.pts>0||SAVE.owned.length>1)) note="I progressi fatti senza account non si trasferiscono: ho caricato quelli del tuo account.";
       applyCloud(c);
     }else{                                                        // primo accesso: parti dai progressi locali, fino a 300 punti
-      const start=Math.min(300,refundPts());
+      const carry=Math.min(300,refundPts()), start=carry+WELCOME;
       await ACC.save(u.uid,{op:"init",pts:start,owned:["classic"],eq:"classic",best:0,nick:(SAVE.nick||"").slice(0,14),rev:0});
-      SAVE.pts=start;SAVE.owned=["classic"];SAVE.eq="classic";SAVE.best=0;SAVE.rev=0;cloudNick=(SAVE.nick||"").slice(0,14);
-      if(start>0) note="Account creato con "+start+" punti presi dai tuoi progressi (massimo 300).";
+      SAVE.pts=start;SAVE.owned=["classic"];SAVE.eq="classic";SAVE.best=0;SAVE.rev=0;SAVE.bio="";SAVE.av="";cloudNick=(SAVE.nick||"").slice(0,14);
+      note="Benvenuto! Hai ricevuto "+WELCOME+" punti gratis"+(carry>0?", più "+carry+" presi dai progressi fatti su questo dispositivo.":".");
     }
-    SAVE.uid=u.uid; persistLocal(); showBest();
+    SAVE.uid=u.uid; persistLocal(); showBest(); accRender();
     if(!$("account").hidden) accMsg(note||"Progressi sincronizzati.",true);
   }catch(e){ if(!$("account").hidden) accMsg("Non riesco a sincronizzare: "+errText(e)); }
 }
@@ -1244,7 +1330,8 @@ async function cloudResync(u){
   try{
     const c=await ACC.load(u.uid);
     if(c){applyCloud(c);persistLocal();showBest();if(!$("shop").hidden)renderShop();
-      $("accInfo").textContent="Il salvataggio ha rifiutato dati non validi: ho ripristinato quelli del tuo account.";}
+      const m="Il server ha rifiutato un'operazione: ho ripristinato i dati del tuo account.";
+      $("accInfo").textContent=m; if($("shopMsg"))$("shopMsg").textContent=m; accRender();}
   }catch(e){}
 }
 function cloudNickSync(){
@@ -1264,13 +1351,16 @@ async function accDo(fn,okText){
   accMsg("Un attimo...",true);
   try{await fn(email,pass);accMsg(okText,true);$("accPass").value="";}catch(e){accMsg(errText(e));}
 }
-$("openAcc").addEventListener("click",()=>{hideAll();$("account").hidden=false;accRender();accMsg("");});
+$("accChip").addEventListener("click",()=>{hideAll();$("account").hidden=false;accRender();accMsg("");});
 $("accBack").addEventListener("click",()=>{$("account").hidden=true;$("menu").hidden=false;showBest();});
 $("accLogin").addEventListener("click",()=>accDo(async(e,p)=>{
   const r=await ACC.signIn(e,p); const u=(r&&r.user)||ACC.user;
   if(u&&!u.emailVerified){const x=new Error("");x.code="x/unverified";throw x;}
 },"Accesso effettuato."));
 $("accSignup").addEventListener("click",()=>accDo(async(e,p)=>{
+  const nm=$("accName").value.trim();
+  if(nm.length<3||nm.length>14){const x=new Error("");x.code="x/name";throw x;}
+  SAVE.nick=nm; nick=nm; $("nick").value=nm; persistLocal();
   const r=await ACC.signUp(e,p); await ACC.sendVerify((r&&r.user)||ACC.user); accRender();
 },"Account creato. Ti ho inviato un'email di conferma."));
 $("accCheck").addEventListener("click",async()=>{
@@ -1282,6 +1372,24 @@ $("accResend").addEventListener("click",async()=>{
   try{await ACC.sendVerify(ACC.user);accMsg("Email inviata di nuovo.",true);}catch(e){accMsg(errText(e));}
 });
 $("accReset").addEventListener("click",()=>accDo(async e=>{if(!e){const x=new Error("");x.code="auth/missing-email";throw x;}await ACC.reset(e);},"Ti ho inviato un'email per cambiare la password."));
+function fileToAvatar(f){return new Promise((res,rej)=>{
+  const img=new Image(),u=URL.createObjectURL(f);
+  img.onload=()=>{const s=Math.min(img.width,img.height),c=document.createElement("canvas");c.width=c.height=96;
+    c.getContext("2d").drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,0,0,96,96);URL.revokeObjectURL(u);res(c.toDataURL("image/jpeg",.8));};
+  img.onerror=()=>{URL.revokeObjectURL(u);rej(new Error("img"));}; img.src=u;});}
+$("profPick").addEventListener("click",()=>$("profFile").click());
+$("profFile").addEventListener("change",async()=>{
+  const f=$("profFile").files[0]; $("profFile").value=""; if(!f) return;
+  try{SAVE.av=await fileToAvatar(f); persistLocal(); profRender(); accRender(); accMsg("Foto pronta. Premi Salva profilo.",true);}catch(e){accMsg("Non riesco a leggere questa immagine.");}
+});
+$("profDel").addEventListener("click",()=>{SAVE.av="";persistLocal();profRender();accRender();accMsg("Foto tolta. Premi Salva profilo.",true);});
+$("profSave").addEventListener("click",async()=>{
+  const nm=$("profName").value.trim(), bio=$("profBio").value.trim().slice(0,120);
+  if(nm.length<3||nm.length>14){accMsg("Scegli un nome utente di 3-14 caratteri.");return;}
+  SAVE.nick=nm; nick=nm; $("nick").value=nm; SAVE.bio=bio; cloudNick=nm; persist();
+  cloudOp({op:"profile",nick:nm,bio:bio,avatar:SAVE.av||""});
+  accMsg("Profilo salvato.",true); accRender();
+});
 async function accOutDo(){try{await cloudQ;await ACC.signOut();}catch(e){}accRender();accMsg("Sei uscito dall'account.",true);}
 $("accLogout").addEventListener("click",accOutDo);
 $("accLogout2").addEventListener("click",accOutDo);

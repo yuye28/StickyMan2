@@ -1,0 +1,169 @@
+/* Stickyman2 - server delle stanze (WebSocket, nessuna dipendenza).
+   Inoltra tra i giocatori della stessa stanza lo "stato" di ognuno (posizione, nome, skin...).
+   Stanze private: si entra con un codice. Partita veloce: il server mette insieme giocatori con la stessa difficoltà. */
+"use strict";
+const http = require("http");
+const crypto = require("crypto");
+
+const PORT = process.env.PORT || 8080;
+const ORIGINS = (process.env.ALLOWED_ORIGINS || "").split(",").map(s => s.trim().replace(/\/$/, "")).filter(Boolean);
+const MAX_PLAYERS = 8, MAX_FRAME = 32768, MAX_CONN = 400, MAX_CONN_PER_IP = 8;
+const GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
+
+const rooms = new Map();   // codice -> {code, quick, lvl, members:Set, busyUntil}
+let nextId = 1, conns = 0;
+const perIp = new Map();
+const all = new Set();
+
+const server = http.createServer((req, res) => {
+  const h = { "content-type": "text/plain; charset=utf-8", "access-control-allow-origin": "*", "cache-control": "no-store" };
+  if (req.url === "/" || req.url === "/health") { res.writeHead(200, h); return res.end("ok"); }
+  if (req.url === "/stats") { res.writeHead(200, h); return res.end(JSON.stringify({ rooms: rooms.size, players: conns })); }
+  res.writeHead(404, h); res.end("not found");
+});
+
+/* ---------- WebSocket minimale (RFC 6455) ---------- */
+function frame(opcode, payload) {
+  const len = payload.length;
+  let head;
+  if (len < 126) head = Buffer.from([0x80 | opcode, len]);
+  else if (len < 65536) { head = Buffer.alloc(4); head[0] = 0x80 | opcode; head[1] = 126; head.writeUInt16BE(len, 2); }
+  else { head = Buffer.alloc(10); head[0] = 0x80 | opcode; head[1] = 127; head.writeBigUInt64BE(BigInt(len), 2); }
+  return Buffer.concat([head, payload]);
+}
+function sendRaw(c, buf) { if (!c.dead && c.sock.writable) { try { c.sock.write(buf); } catch (e) { } } }
+function send(c, obj) { sendRaw(c, frame(1, Buffer.from(JSON.stringify(obj)))); }
+
+server.on("upgrade", (req, sock) => {
+  const ip = String(req.headers["x-forwarded-for"] || sock.remoteAddress || "").split(",")[0].trim();
+  const origin = String(req.headers.origin || "").replace(/\/$/, "");
+  const key = req.headers["sec-websocket-key"];
+  const bad = (code) => { try { sock.write("HTTP/1.1 " + code + "\r\nConnection: close\r\n\r\n"); } catch (e) { } sock.destroy(); };
+  if (String(req.headers.upgrade || "").toLowerCase() !== "websocket" || !key) return bad("400 Bad Request");
+  if (ORIGINS.length && !ORIGINS.includes(origin)) return bad("403 Forbidden");
+  if (conns >= MAX_CONN || (perIp.get(ip) || 0) >= MAX_CONN_PER_IP) return bad("429 Too Many Requests");
+  const accept = crypto.createHash("sha1").update(key + GUID).digest("base64");
+  sock.write("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: " + accept + "\r\n\r\n");
+  sock.setNoDelay(true);
+  const c = { sock, ip, id: "p" + String(nextId++).padStart(7, "0"), buf: Buffer.alloc(0), frag: null, room: null, p: {}, alive: true, dead: false, tokens: 200, tt: Date.now() };
+  all.add(c); conns++; perIp.set(ip, (perIp.get(ip) || 0) + 1);
+  sock.on("data", d => { c.buf = Buffer.concat([c.buf, d]); try { pump(c); } catch (e) { kill(c); } });
+  sock.on("close", () => kill(c));
+  sock.on("error", () => kill(c));
+});
+
+function kill(c) {
+  if (c.dead) return;
+  c.dead = true; conns--; all.delete(c);
+  const n = (perIp.get(c.ip) || 1) - 1; if (n <= 0) perIp.delete(c.ip); else perIp.set(c.ip, n);
+  leave(c);
+  try { c.sock.destroy(); } catch (e) { }
+}
+
+function pump(c) {
+  for (;;) {
+    const b = c.buf;
+    if (b.length < 2) return;
+    const fin = (b[0] & 0x80) !== 0, op = b[0] & 0x0f, masked = (b[1] & 0x80) !== 0;
+    let len = b[1] & 0x7f, off = 2;
+    if (!masked) return kill(c);
+    if (len === 126) { if (b.length < 4) return; len = b.readUInt16BE(2); off = 4; }
+    else if (len === 127) { if (b.length < 10) return; const big = b.readBigUInt64BE(2); if (big > BigInt(MAX_FRAME)) return kill(c); len = Number(big); off = 10; }
+    if (len > MAX_FRAME) return kill(c);
+    if (b.length < off + 4 + len) return;
+    const mask = b.subarray(off, off + 4), data = Buffer.from(b.subarray(off + 4, off + 4 + len));
+    for (let i = 0; i < data.length; i++) data[i] ^= mask[i & 3];
+    c.buf = b.subarray(off + 4 + len);
+    if (op === 8) { sendRaw(c, frame(8, Buffer.alloc(0))); return kill(c); }
+    if (op === 9) { sendRaw(c, frame(10, data)); continue; }
+    if (op === 10) { c.alive = true; continue; }
+    if (op === 1 || op === 2 || op === 0) {
+      if (op !== 0) c.frag = { op, parts: [] };
+      if (!c.frag) return kill(c);
+      c.frag.parts.push(data);
+      if (c.frag.parts.reduce((s, x) => s + x.length, 0) > MAX_FRAME) return kill(c);
+      if (fin) { const full = Buffer.concat(c.frag.parts); const o = c.frag.op; c.frag = null; if (o === 1) onText(c, full.toString("utf8")); }
+    }
+  }
+}
+
+setInterval(() => {                      // chi non risponde ai ping viene tolto
+  for (const c of [...all]) {
+    if (!c.alive) { kill(c); continue; }
+    c.alive = false; sendRaw(c, frame(9, Buffer.alloc(0)));
+  }
+}, 30000);
+
+/* ---------- stanze ---------- */
+const CODE_RE = /^[a-z0-9]{3,8}$/;
+function randCode(n) { const a = "bcdfghklmnprstvz", r = crypto.randomBytes(n); let s = ""; for (let i = 0; i < n; i++) s += a[r[i] % a.length]; return s; }
+function broadcast(room, obj, except) { const buf = frame(1, Buffer.from(JSON.stringify(obj))); for (const m of room.members) if (m !== except) sendRaw(m, buf); }
+function leave(c) {
+  const room = c.room; if (!room) return;
+  c.room = null; room.members.delete(c); c.p = {};
+  if (!room.members.size) rooms.delete(room.code);
+  else broadcast(room, { t: "out", peer: c.id });
+}
+function enter(c, room) {
+  leave(c);
+  c.room = room; c.p = {}; room.members.add(c);
+  const others = [...room.members].filter(m => m !== c).map(m => ({ peer: m.id, p: m.p }));
+  send(c, { t: "joined", code: room.code, quick: room.quick, peer: c.id, rd: room.rd });
+  send(c, { t: "snap", peers: others });
+}
+
+const NUM = v => typeof v === "number" && isFinite(v);
+const STR = (n) => v => typeof v === "string" && v.length <= n;
+const NULLABLE = f => v => v === null || f(v);
+const PRES = {
+  nm: STR(14), code: NULLABLE(STR(8)), rd: v => Number.isInteger(v) && v >= 0 && v < 1e9, st: NULLABLE(STR(8)),
+  x: NULLABLE(NUM), y: NULLABLE(NUM), ax: NULLABLE(NUM), f: NULLABLE(NUM), r: NULLABLE(NUM), d: NULLABLE(v => v === 0 || v === 1 || v === true || v === false),
+  sk: NULLABLE(STR(12)), mp: NULLABLE(v => Number.isInteger(v) && v >= 0 && v < 50), lv: NULLABLE(v => Number.isInteger(v) && v >= 1 && v <= 3),
+  ro: NULLABLE(STR(100)), av: NULLABLE(v => typeof v === "string" && (v === "" || (v.length <= 12000 && v.startsWith("data:image/")))),
+};
+function cleanPresence(p) {
+  const out = {}; if (!p || typeof p !== "object") return out;
+  for (const k of Object.keys(PRES)) if (k in p && PRES[k](p[k])) out[k] = p[k];
+  return out;
+}
+
+function onText(c, text) {
+  const now = Date.now();                                    // limite di velocità
+  c.tokens = Math.min(200, c.tokens + (now - c.tt) * 0.2); c.tt = now;
+  if (--c.tokens < 0) return;
+  let m; try { m = JSON.parse(text); } catch (e) { return; }
+  if (!m || typeof m !== "object") return;
+  switch (m.t) {
+    case "ping": send(c, { t: "pong" }); break;
+    case "join": {
+      const code = String(m.code || "").toLowerCase();
+      if (!CODE_RE.test(code) || /^q\d/.test(code)) return send(c, { t: "err", m: "code" });
+      let room = rooms.get(code);
+      if (!room) { room = { code, quick: false, lvl: 0, members: new Set(), busyUntil: 0, rd: 0 }; rooms.set(code, room); }
+      if (room.members.size >= MAX_PLAYERS && !room.members.has(c)) return send(c, { t: "err", m: "full" });
+      enter(c, room); break;
+    }
+    case "quick": {
+      const lvl = [1, 2, 3].includes(m.lvl) ? m.lvl : 2;
+      let best = null;
+      for (const r of rooms.values()) {
+        if (!r.quick || r.lvl !== lvl || r.members.size >= MAX_PLAYERS || now < r.busyUntil) continue;
+        if (!best || r.members.size > best.members.size) best = r;
+      }
+      if (!best) { let code; do { code = "q" + lvl + randCode(4); } while (rooms.has(code)); best = { code, quick: true, lvl, members: new Set(), busyUntil: 0, rd: 0 }; rooms.set(code, best); }
+      enter(c, best); break;
+    }
+    case "pr": {
+      const room = c.room; if (!room) return;
+      const p = cleanPresence(m.p); if (!Object.keys(p).length) return;
+      for (const k in p) { if (p[k] === null) delete c.p[k]; else c.p[k] = p[k]; }
+      if (p.rd !== undefined && p.rd > room.rd) { room.rd = p.rd; room.busyUntil = now + 150000; }   // nuova gara: la stanza non accetta nuovi giocatori veloci
+      broadcast(room, { t: "pr", peer: c.id, p }, c);
+      break;
+    }
+    case "leave": leave(c); break;
+  }
+}
+
+server.listen(PORT, () => console.log("Stickyman2 server su porta " + PORT));
+module.exports = { server };
