@@ -30,8 +30,8 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function prices() {
-      return {classic:0, ninja:100, robot:150, alien:150, flame:250, gold:400,
-              santa:120, elf:120, snowman:160, reindeer:180, ginger:140};
+      return {'classic':0, 'ninja':100, 'robot':150, 'alien':150, 'flame':250, 'gold':400,
+              'santa':120, 'elf':120, 'snowman':160, 'reindeer':180, 'ginger':140};
     }
     match /players/{uid} {
       function ok()      { return request.auth != null && request.auth.uid == uid

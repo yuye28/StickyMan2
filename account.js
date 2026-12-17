@@ -19,8 +19,10 @@
       })
       .catch(function(e){A.error=e;fire(null,e);});
   };
-  A.signUp=function(e,p){return A.init().then(function(){return A.auth.createUserWithEmailAndPassword(e,p);});};
-  A.signIn=function(e,p){return A.init().then(function(){return A.auth.signInWithEmailAndPassword(e,p);});};
+  // rem=false: l'accesso dura solo finché la scheda resta aperta; altrimenti resta salvato su questo dispositivo
+  function persist(rem){var P=firebase.auth.Auth.Persistence;return A.auth.setPersistence(rem===false?P.SESSION:P.LOCAL).catch(function(){});}
+  A.signUp=function(e,p,rem){return A.init().then(function(){return persist(rem);}).then(function(){return A.auth.createUserWithEmailAndPassword(e,p);});};
+  A.signIn=function(e,p,rem){return A.init().then(function(){return persist(rem);}).then(function(){return A.auth.signInWithEmailAndPassword(e,p);});};
   A.signOut=function(){return A.auth.signOut();};
   A.sendVerify=function(u){return (u||A.user).sendEmailVerification();};
   A.refresh=function(){

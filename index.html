@@ -54,6 +54,8 @@ li.pl.me{border-color:var(--ink)}
 li.pl .av{width:28px;height:28px}
 .hint{font-size:.85rem;color:var(--ink2)}
 textarea{resize:none;font:inherit}
+.chk{display:flex;align-items:center;gap:8px;margin:12px 0 4px;font-size:.9rem;font-weight:700;text-transform:none;letter-spacing:0;color:var(--ink)}
+.chk input{width:20px;height:20px;accent-color:var(--accent)}
 .avbig{width:84px;height:84px;border-radius:50%;object-fit:cover;border:3px solid var(--ink);background:#fff;display:flex;align-items:center;justify-content:center;font-size:2rem;font-weight:800;flex:none}
 .prof{display:flex;align-items:center;gap:14px;margin:8px 0 6px}
 .bonus{background:var(--soft);border:2px dashed var(--accent);border-radius:12px;padding:8px 10px;margin:8px 0;font-weight:700;font-size:.9rem}
@@ -169,6 +171,7 @@ textarea{resize:none;font:inherit}
       <input type="email" id="accEmail" autocomplete="email" inputmode="email">
       <label for="accPass">Password</label>
       <input type="password" id="accPass" autocomplete="current-password">
+      <label class="chk" for="accRemember"><input type="checkbox" id="accRemember" checked> Resta connesso su questo dispositivo</label>
       <div class="row" style="margin-top:12px">
         <button class="primary" id="accLogin">Accedi</button>
         <button id="accSignup">Registrati</button>
@@ -226,19 +229,24 @@ const WH=760, CEIL=34, FLOOR=726, DY=WH-600, FINISH=9000, G=1500, MAXV=1000, PX_
 /* Difficoltà: cambia la pista (distanza tra gli ostacoli, quante mine e blocchi mobili, velocità, ampiezza dei varchi),
    i bot e i punti guadagnati. */
 const LV={
-  1:{name:"Facile",gap:1.35,mine:.5,mover:.5,sp:.8,gapH:130,haz:.5,pad:1.8,pts:15,bot:{err:.4,react:.28,k:[.55,.8]}},
-  2:{name:"Medio",gap:1,mine:1,mover:1,sp:1,gapH:105,haz:1,pad:1,pts:40,bot:{err:.2,react:.16,k:[.4,.6]}},
-  3:{name:"Difficile",gap:.8,mine:1.5,mover:1.6,sp:1.35,gapH:86,haz:1.6,pad:.5,pts:90,bot:{err:.06,react:.06,k:[.3,.48]}}
+  1:{name:"Facile",gap:1.35,mine:.5,mover:.5,sp:.8,gapH:130,haz:.5,pad:1.8,pts:15,bot:{err:.2,react:.3,min:.22,hz:.55}},
+  2:{name:"Medio",gap:1,mine:1,mover:1,sp:1,gapH:105,haz:1,pad:1,pts:40,bot:{err:.06,react:.12,min:.1,hz:.85}},
+  3:{name:"Difficile",gap:.8,mine:1.5,mover:1.6,sp:1.35,gapH:86,haz:1.6,pad:.5,pts:90,bot:{err:.012,react:.05,min:.05,hz:1.15}}
 };
 const PLACE_MUL=[1,.4,.2,.1];
 
 /* Mappe: ognuna ha una pista propria, un panorama e i suoi colori. */
 const MAPS=[
-  {name:"Montagne",seed:1214,kind:"mount",sky:["#4aa8ee","#a9dcff","#e6f6ff"],far:"#a3bad6",mid:"#7f9fc0",near:"#4e9a62",ceil:"#3b2f2a",hang:"#e76f51",pill:"#2a9d8f",spike:"#ff4d6d",hook:"#ffd9a0",lava:["#ff7a45","#7a1010"],clouds:true,birds:true,sun:"#fff6bd",sunY:150},
-  {name:"Città al tramonto",seed:2201,kind:"city",sky:["#2a1a5e","#d9627d","#ffb36b"],far:"#7d4a8a",mid:"#53306b",near:"#25173b",ceil:"#1d1233",hang:"#ffd166",pill:"#06d6a0",spike:"#ff4d6d",hook:"#ffb36b",lava:["#ff4d8d","#4a0d3a"],sun:"#ffe2a8",sunY:380},
-  {name:"Deserto",seed:3307,kind:"dune",sky:["#f2a65a","#ffd9a0","#fff1cf"],far:"#eec58a",mid:"#dfae6c",near:"#c98a4b",ceil:"#5a3a22",hang:"#7b5ea7",pill:"#2a9d8f",spike:"#d00000",hook:"#ffe0a0",lava:["#ff8a1f","#7a2e00"],sun:"#fff7d0",sunY:160,clouds:false},
-  {name:"Neve di Natale",seed:4412,kind:"snow",sky:["#0b1d4d","#2c4a8f","#8db4e6"],far:"#c3d4ea",mid:"#dbe7f5",near:"#f2f7ff",ceil:"#16233f",hang:"#d62828",pill:"#2b9348",spike:"#ffd166",hook:"#bfe3ff",lava:["#6fd3ff","#0b3b78"],sun:"#fffbe0",sunY:140,stars:true,snow:true}
+  {name:"Montagne",seed:1214,tw:.1,kind:"mount",sky:["#4aa8ee","#a9dcff","#e6f6ff"],far:"#a3bad6",mid:"#7f9fc0",near:"#4e9a62",ceil:"#3b2f2a",hang:"#e76f51",pill:"#2a9d8f",spike:"#ff4d6d",hook:"#ffd9a0",lava:["#ff7a45","#7a1010"],clouds:true,birds:true,sun:"#fff6bd",sunY:150},
+  {name:"Città al tramonto",seed:2201,tw:.1,kind:"city",sky:["#2a1a5e","#d9627d","#ffb36b"],far:"#7d4a8a",mid:"#53306b",near:"#25173b",ceil:"#1d1233",hang:"#ffd166",pill:"#06d6a0",spike:"#ff4d6d",hook:"#ffb36b",lava:["#ff4d8d","#4a0d3a"],sun:"#ffe2a8",sunY:380},
+  {name:"Deserto",seed:3307,tw:.1,kind:"dune",sky:["#f2a65a","#ffd9a0","#fff1cf"],far:"#eec58a",mid:"#dfae6c",near:"#c98a4b",ceil:"#5a3a22",hang:"#7b5ea7",pill:"#2a9d8f",spike:"#d00000",hook:"#ffe0a0",lava:["#ff8a1f","#7a2e00"],sun:"#fff7d0",sunY:160,clouds:false},
+  {name:"Neve di Natale",seed:4412,tw:.1,kind:"snow",sky:["#0b1d4d","#2c4a8f","#8db4e6"],far:"#c3d4ea",mid:"#dbe7f5",near:"#f2f7ff",ceil:"#16233f",hang:"#d62828",pill:"#2b9348",spike:"#ffd166",hook:"#bfe3ff",lava:["#6fd3ff","#0b3b78"],sun:"#fffbe0",sunY:140,stars:true,snow:true},
+  {name:"Giungla",seed:5521,kind:"jungle",vine:true,tw:.2,sky:["#0e3b2e","#2f8f5b","#c9eca3"],far:"#2c6b4f",mid:"#1f5a3e",near:"#0f3d2a",ceil:"#143a22",hang:"#8d5a2b",pill:"#6b8e23",spike:"#ff5e3a",hook:"#7bd96a",lava:["#7ac74f","#1b4d1b"],sun:"#fff3b0",sunY:170,birds:true},
+  {name:"Caverna di cristalli",seed:6633,kind:"cave",tw:.24,sky:["#120a2e","#2b1b5e","#4a2c8a"],far:"#2a1b55",mid:"#1e1442",near:"#150d33",ceil:"#0d0820",hang:"#6c5ce7",pill:"#00a8a3",spike:"#ff7675",hook:"#a29bfe",lava:["#00e5ff","#0a1a5a"],sun:"#c9b6ff",sunY:200,stars:true},
+  {name:"Spazio",seed:7744,kind:"space",tw:.22,sky:["#02010d","#0b0b3a","#2a1a6e"],far:"#1a1650",mid:"#2a2370",near:"#3a3190",ceil:"#14123a",hang:"#8338ec",pill:"#3a86ff",spike:"#ff006e",hook:"#8ecae6",lava:["#9b5de5","#10002b"],sun:"#ffd6a5",sunY:150,stars:true}
 ];
+const ANCH=190;
+function anchorX(k){return k*ANCH+((Math.imul(k,2654435761)>>>0)%70)-35}
 let MAP=MAPS[0], OBS=[], OBSW=100, PANO=null, LAVA_G=null;
 
 function rng(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
@@ -248,12 +256,22 @@ function rng(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.i
    j trampolino (aiuta), r anello acceleratore (aiuta). Il varco è un h + un p allo stesso x. */
 function buildTrack(mi,lv){
   const m=MAPS[mi],L=LV[lv],r=rng(m.seed+lv*77); let x=900; const out=[];
-  const W=[["h",.2],["p",.16],["g",.12],["o",.14*L.mine],["m",.16*L.mover],["s",.12*L.haz],["w",.11*L.haz],["l",.08*L.haz],["j",.09*L.pad],["r",.09]];
+  const W=[["t",m.tw||0],["h",.2],["p",.16],["g",.12],["o",.14*L.mine],["m",.16*L.mover],["s",.12*L.haz],["w",.11*L.haz],["l",.08*L.haz],["j",.09*L.pad],["r",.09]];
   const tot=W.reduce((a,b)=>a+b[1],0);
   while(x<FINISH-500){
     let q=r()*tot,kind="h"; for(const w of W){if(q<w[1]){kind=w[0];break;}q-=w[1];}
     if(kind==="h"){const len=110+r()*170,w=44+r()*30;out.push({k:"h",x,w,y0:CEIL,y1:CEIL+len});}
     else if(kind==="p"){const len=100+r()*200,w=44+r()*30;out.push({k:"p",x,w,y0:FLOOR-len,y1:FLOOR});}
+    else if(kind==="t"){
+      const n=7+Math.floor(r()*6), st=84, wl=96, gh=L.gapH*1.15+25, mid=330+r()*90, a=110+r()*70, f=.2+r()*.12, ph=r()*TAU, stairs=r()<.35;
+      const lo=CEIL+60+gh, hi=FLOOR-60-gh;
+      for(let i=0;i<n;i++){
+        let cy=stairs?mid+((i%8<4?i%8:7-i%8)-1.5)*a*.38:mid+a*Math.sin(ph+i*f*1.5);
+        cy=Math.max(lo,Math.min(hi,cy)); const xi=x+i*st;
+        out.push({k:"h",x:xi,w:wl,y0:CEIL,y1:cy-gh},{k:"p",x:xi,w:wl,y0:cy+gh,y1:FLOOR});
+      }
+      x+=(n-1)*st;
+    }
     else if(kind==="g"){const gy=270+r()*220,gap=L.gapH,w=46;out.push({k:"h",x,w,y0:CEIL,y1:gy-gap},{k:"p",x,w,y0:gy+gap,y1:FLOOR});}
     else if(kind==="o"){const cy=190+r()*350,rad=22;out.push({k:"o",x:x-rad,w:rad*2,cx:x,cy,r:rad});
       if(r()<.5){out.push({k:"o",x:x+120-rad,w:rad*2,cx:x+120,cy:Math.min(600,Math.max(150,cy+(r()<.5?-1:1)*130)),r:rad});x+=120;}}
@@ -336,6 +354,63 @@ function buildPano(m){
     ridge(md,m.mid,490,55,false,ph2);
     ridge(n,m.near,535,48,false,ph3);
     for(let i=0;i<7;i++)cactus(n,r()*TW,540+r()*28,40+r()*35);
+  }else if(m.kind==="jungle"){
+    const palm=(g,x,base,h,col,leaf)=>{
+      for(const ox of [0,-TW,TW]){
+        const px=x+ox; if(px<-90||px>TW+90) continue;
+        g.strokeStyle=col;g.lineWidth=7;g.beginPath();g.moveTo(px,base);g.quadraticCurveTo(px+10,base-h*.5,px+4,base-h);g.stroke();
+        g.fillStyle=leaf;
+        for(let i=0;i<7;i++){const a=-Math.PI/2+(i-3)*.55;g.beginPath();g.moveTo(px+4,base-h);
+          g.quadraticCurveTo(px+4+Math.cos(a)*h*.35,base-h+Math.sin(a)*h*.35-18,px+4+Math.cos(a)*h*.55,base-h+Math.sin(a)*h*.45+26);
+          g.quadraticCurveTo(px+4+Math.cos(a)*h*.3,base-h+Math.sin(a)*h*.3+4,px+4,base-h);g.fill();}
+      }
+    };
+    ridge(f,m.far,410,130,false,ph);
+    for(let i=0;i<10;i++)palm(f,r()*TW,430+r()*40,120+r()*60,"#25573f","#2c6b4f");
+    ridge(md,m.mid,480,60,false,ph2);
+    for(let i=0;i<12;i++)palm(md,r()*TW,500+r()*20,100+r()*70,"#1c4a33","#2a7a4b");
+    ridge(n,m.near,540,30,false,ph3);
+    for(let i=0;i<11;i++)palm(n,r()*TW,560+r()*20,90+r()*80,"#10331f","#1f6a3a");
+    n.strokeStyle="#2f8f4a";n.lineWidth=3;
+    for(let i=0;i<22;i++){const vx=r()*TW,vl=60+r()*150;n.beginPath();n.moveTo(vx,0);n.bezierCurveTo(vx+8,vl*.3,vx-8,vl*.6,vx+3,vl);n.stroke();}
+  }else if(m.kind==="cave"){
+    const crystal=(g,x,base,h,col,up)=>{
+      for(const ox of [0,-TW,TW]){
+        const px=x+ox; if(px<-50||px>TW+50) continue;
+        const d=up?-1:1; g.fillStyle=col;
+        for(let i=0;i<3;i++){const w=8+h*.12-i*2,hh=h*(1-i*.28),dx=(i-1)*h*.2;
+          g.beginPath();g.moveTo(px+dx-w,base);g.lineTo(px+dx-w*.4,base+d*hh*.8);g.lineTo(px+dx,base+d*hh);g.lineTo(px+dx+w*.5,base+d*hh*.8);g.lineTo(px+dx+w,base);g.fill();
+          g.fillStyle="rgba(255,255,255,.22)";g.beginPath();g.moveTo(px+dx-w*.4,base);g.lineTo(px+dx,base+d*hh);g.lineTo(px+dx-w*.1,base);g.fill();g.fillStyle=col;}
+      }
+    };
+    ridge(f,m.far,400,150,true,ph);
+    ridge(md,m.mid,470,80,true,ph2);
+    for(let i=0;i<10;i++)crystal(md,r()*TW,520+r()*12,40+r()*50,"#7d5fff",true);
+    for(let i=0;i<9;i++)crystal(md,r()*TW,40,40+r()*70,"#5c47c7",false);
+    ridge(n,m.near,545,40,true,ph3);
+    for(let i=0;i<10;i++)crystal(n,r()*TW,560+r()*12,50+r()*60,i%2?"#00d4c8":"#ff6bd6",true);
+    for(let i=0;i<8;i++)crystal(n,r()*TW,30,50+r()*80,"#3a2a8a",false);
+  }else if(m.kind==="space"){
+    const planet=(g,x,y,rad,c1,c2,ring)=>{
+      const gr=g.createRadialGradient(x-rad*.3,y-rad*.3,rad*.1,x,y,rad);gr.addColorStop(0,c1);gr.addColorStop(1,c2);
+      g.fillStyle=gr;g.beginPath();g.arc(x,y,rad,0,7);g.fill();
+      if(ring){g.strokeStyle="rgba(255,255,255,.35)";g.lineWidth=5;g.beginPath();g.ellipse(x,y,rad*1.7,rad*.4,-.35,0,7);g.stroke();}
+    };
+    const rock=(g,x,y,rad,col)=>{
+      for(const ox of [0,-TW,TW]){
+        const px=x+ox; if(px<-60||px>TW+60) continue;
+        g.fillStyle=col;g.beginPath();
+        for(let i=0;i<9;i++){const a=i/9*TAU,rr=rad*(.7+r()*.4);g.lineTo(px+Math.cos(a)*rr,y+Math.sin(a)*rr*.8);}
+        g.closePath();g.fill();
+      }
+    };
+    planet(f,300,200,90,"#ff9e7a","#7a2a5a",true);
+    planet(f,1100,320,60,"#7ad7ff","#1a3a8a",false);
+    planet(f,1480,120,34,"#c9b6ff","#4a2a8a",false);
+    for(let i=0;i<22;i++)rock(md,r()*TW,120+r()*400,8+r()*20,"#3a3590");
+    for(let i=0;i<18;i++)rock(n,r()*TW,150+r()*420,10+r()*26,"#4a43a8");
+    n.fillStyle="rgba(120,200,255,.5)";
+    for(let i=0;i<30;i++)n.fillRect(r()*TW,r()*WH*.8,2,2);
   }else{
     ridge(f,m.far,400,170,true,ph);
     ridge(md,m.mid,470,60,false,ph2);
@@ -537,6 +612,11 @@ function newPlayer(name,col,ai,key,sk){
 }
 function tryAttach(p){
   const dy=p.y-CEIL; if(dy<40||dy>580) return false;
+  if(MAP.vine){                                   // nella giungla ti aggrappi alla prossima liana
+    let k=Math.floor((p.x+50)/ANCH), ax=anchorX(k); while(ax<p.x+50){k++;ax=anchorX(k);}
+    const len=Math.hypot(ax-p.x,dy); if(len>600) return false;
+    p.att={x:ax,len}; p.attT=0; return true;
+  }
   const dx=Math.min(dy*.75,Math.sqrt(Math.max(0,600*600-dy*dy)));
   p.att={x:p.x+dx,len:Math.hypot(dx,dy)}; p.attT=0; return true;
 }
@@ -629,31 +709,46 @@ function burst(x,y,col,n,sp){
 }
 
 /* ---------- IA ---------- */
-function botWeb(p,dt){
-  if(p.dead>0) return false;
-  const b=p.ai; p.cd-=dt; if(p.cd>0) return p.web;
-  let w=p.web;
-  const nx=OBS.find(o=>(o.k==="h"||o.k==="p")&&o.x+o.w>p.x-20);
-  const near=nx&&nx.x-p.x<260&&nx.x-p.x>-30&&Math.random()>b.err;
-  if(!p.att){
-    let want=p.y>b.ay&&p.vy>-80;
-    if(near&&nx.k==="p"&&p.y>nx.y0-50) want=true;
-    if(near&&nx.k==="h"&&p.y<nx.y1+40) want=false;
-    if(want&&p.y>CEIL+60){w=true;p.cd=.04+Math.random()*b.react;}
-  }else{
-    let rel=(p.x-p.att.x>p.att.len*b.k&&p.vy<60)||p.attT>2.2;
-    if(near&&nx.k==="h"&&p.y<nx.y1+40) rel=true;
-    if(near&&nx.k==="p"&&p.y>nx.y0-60) rel=false;
-    if(rel){w=false;p.cd=.08+Math.random()*b.react;}
+/* Il bot prova alcuni "piani" (tieni la ragnatela, lasciala, tieni e poi lascia...) simulando la fisica reale
+   per circa un secondo, scarta quelli che finiscono in un ostacolo e sceglie il piano che va più avanti.
+   La difficoltà cambia quanto guarda avanti, quanto spesso decide e quanto spesso sbaglia. */
+const BOT_PLANS=[t=>true,t=>false,t=>t<.2,t=>t<.4,t=>t<.65,t=>t>=.18,t=>t>=.36,t=>t<.25||t>=.5];
+function cloneP(p){return {x:p.x,y:p.y,vx:p.vx,vy:p.vy,att:p.att?{x:p.att.x,len:p.att.len}:null,attT:p.attT,inv:p.inv,dead:0,fin:null,rot:p.rot,flip:p.flip,flipEnd:p.flipEnd,flipSp:p.flipSp,ringO:p.ringO,sfx:[]};}
+function botScore(p,plan,t,hz){
+  const c=cloneP(p), h=1/40; let tau=0;
+  while(tau<hz){
+    c.sfx.length=0;
+    step(c,h,plan(tau),t+tau*1000);
+    if(c.dead>0) return -1e4+tau*1000+(c.x-p.x)*.2;
+    tau+=h;
   }
-  return w;
+  let sc=c.x-p.x;
+  if(c.y>FLOOR-80) sc-=60;
+  if(c.y<CEIL+50) sc-=20;
+  return sc;
 }
-const BOT_NAMES=["Pippo","Zara","Ugo"];
+function botWeb(p,dt,t){
+  if(p.dead>0||p.fin!==null) return false;
+  p.cd-=dt; if(p.cd>0) return p.web;
+  const b=p.ai; let best=-1e9,bi=0;
+  for(let i=0;i<BOT_PLANS.length;i++){
+    let sc=botScore(p,BOT_PLANS[i],t,b.hz);
+    if(BOT_PLANS[i](0)===p.web) sc+=6;
+    if(sc>best){best=sc;bi=i;}
+  }
+  if(Math.random()<b.err) bi=Math.floor(Math.random()*BOT_PLANS.length);   // ogni tanto sbaglia
+  p.cd=b.min+Math.random()*b.react;
+  return BOT_PLANS[bi](0);
+}
+const BOT_POOL=["Pippo","Zara","Ugo","Luna","Tommy","Giada","Rocco","Sofi","Max","Nico","Lele","Bea","Dario","Mia","Teo","Ale","Fede","Greta","Kira","Leo","Nina","Otto","Pablo","Rita","Sasha","Tina","Vik","Yuki","Zoe","Bruno","Chiara","Dante","Elio","Fiona","Gigi","Hugo","Ivo","Jada","Kai","Lola"];
 function makeBots(){
   const L=LV[raceLvl].bot, pool=SKINS.filter(s=>s.id!=="classic");
-  return BOT_NAMES.map((n,i)=>{
+  const mine=((me&&me.name)||"").toLowerCase();
+  const names=BOT_POOL.filter(n=>n.toLowerCase()!==mine);
+  for(let i=names.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[names[i],names[j]]=[names[j],names[i]];}
+  return names.slice(0,3).map((n,i)=>{
     const sk=pool[Math.floor(Math.random()*pool.length)].id;
-    return newPlayer(n,["#4cc9f0","#80ed99","#ffd166"][i],{err:L.err,react:L.react,k:L.k[0]+Math.random()*(L.k[1]-L.k[0]),ay:300+Math.random()*90},"bot"+i,sk);
+    return newPlayer(n,["#4cc9f0","#80ed99","#ffd166"][i],{err:L.err,react:L.react,min:L.min,hz:L.hz},"bot"+i,sk);
   });
 }
 
@@ -892,7 +987,7 @@ function renderShop(){
     if(on){b.textContent="Equipaggiata";b.disabled=true;}
     else if(owned){b.textContent="Equipaggia";b.addEventListener("click",()=>{SAVE.eq=sk.id;persist();if(typeof cloudOp==="function")cloudOp({op:"equip",eq:SAVE.eq});renderShop();});}
     else{b.textContent="Compra · "+sk.price;b.disabled=SAVE.pts<sk.price;
-      b.addEventListener("click",()=>{if(SAVE.pts>=sk.price){SAVE.pts-=sk.price;SAVE.owned.push(sk.id);SAVE.eq=sk.id;persist();if(typeof cloudOp==="function")cloudOp({op:"buy",bought:sk.id,owned:SAVE.owned.slice(),pts:SAVE.pts,eq:SAVE.eq});sfx("buy");renderShop();}});}
+      b.addEventListener("click",()=>{if(SAVE.pts>=sk.price){if(typeof cloudBuy==="function"&&cloudBuy(sk))return;SAVE.pts-=sk.price;SAVE.owned.push(sk.id);SAVE.eq=sk.id;persist();sfx("buy");renderShop();}});}
     d.append(b);g.append(d);
   }
   $("shop").scrollTop=keep;
@@ -919,7 +1014,7 @@ function update(dt,now){
   }
   if((phase==="run"||phase==="done")&&me){
     const t=now-runStart, n=Math.max(1,Math.ceil(dt/(1/120))), h=dt/n;
-    for(const b of bots) b.web=botWeb(b,dt);
+    for(const b of bots) b.web=botWeb(b,dt,t);
     for(let i=0;i<n;i++){
       step(me,h,web,t);
       for(const b of bots) step(b,h,b.web,t);
@@ -978,10 +1073,21 @@ function stick(r,t,alpha){
   const x=r.x,y=r.y,hang=r.ax!=null;
   if(hang){
     const hx=x+22*PS*Math.sin(r.rot), hy=y-22*PS*Math.cos(r.rot);
+    if(MAP.vine){
+      if(Q>0){ctx.strokeStyle="rgba(5,30,10,.5)";ctx.lineWidth=6;ctx.beginPath();ctx.moveTo(hx,hy);ctx.lineTo(r.ax,CEIL);ctx.stroke();}
+      ctx.strokeStyle="#3f9a3a";ctx.lineWidth=3.6;ctx.beginPath();ctx.moveTo(hx,hy);ctx.lineTo(r.ax,CEIL);ctx.stroke();
+      if(Q>0){
+        const L=Math.hypot(r.ax-hx,CEIL-hy), nx=-(CEIL-hy)/L, ny=(r.ax-hx)/L; ctx.fillStyle="#7bd96a";
+        for(let i=1;i*26<L;i++){const u=i*26/L,qx=hx+(r.ax-hx)*u,qy=hy+(CEIL-hy)*u,sd=i%2?1:-1;
+          ctx.beginPath();ctx.ellipse(qx+nx*7*sd,qy+ny*7*sd,6,3,Math.atan2(ny,nx)+(sd>0?0:Math.PI),0,7);ctx.fill();}
+      }
+      ctx.fillStyle="#6b4a2b";ctx.beginPath();ctx.arc(r.ax,CEIL,6,0,7);ctx.fill();
+    }else{
     if(Q>0){ctx.strokeStyle="rgba(10,10,40,.45)";ctx.lineWidth=4.2;ctx.beginPath();ctx.moveTo(hx,hy);ctx.lineTo(r.ax,CEIL);ctx.stroke();}
     ctx.strokeStyle="rgba(255,255,255,.95)";ctx.lineWidth=2.2;ctx.beginPath();ctx.moveTo(hx,hy);ctx.lineTo(r.ax,CEIL);ctx.stroke();
     ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(r.ax,CEIL,5,0,7);ctx.fill();
     if(Q>0){ctx.strokeStyle=MAP.hook;ctx.lineWidth=2;ctx.beginPath();ctx.arc(r.ax,CEIL,9,0,7);ctx.stroke();}
+    }
   }
   ctx.translate(x,y);ctx.rotate(r.rot);ctx.scale(PS,PS);
   const curl=!hang&&Math.abs(r.rot)>.05;
@@ -1053,7 +1159,13 @@ function draw(now){
     ctx.fill();
   }
   ctx.fillStyle=m.hook;ctx.fillRect(x0,CEIL-3,x1-x0,3);
-  for(let x=Math.floor(x0/100)*100;x<x1;x+=100){ctx.beginPath();ctx.arc(x,CEIL-12,4,0,7);ctx.fill();}
+  if(m.vine){
+    for(let k=Math.floor(x0/ANCH)-1;k*ANCH<x1;k++){
+      const ax=anchorX(k), vl=70+((k*53)%60);
+      ctx.strokeStyle="#2f7a3a";ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(ax,CEIL);ctx.quadraticCurveTo(ax+Math.sin(now/700+k)*5,CEIL+vl*.5,ax+Math.sin(now/600+k)*7,CEIL+vl);ctx.stroke();
+      if(Q>0){ctx.fillStyle="#7bd96a";ctx.beginPath();ctx.ellipse(ax+Math.sin(now/600+k)*7,CEIL+vl+4,5,8,0,0,7);ctx.fill();ctx.fillStyle="#6b4a2b";ctx.beginPath();ctx.arc(ax,CEIL+2,5,0,7);ctx.fill();}
+    }
+  }else for(let x=Math.floor(x0/100)*100;x<x1;x+=100){ctx.beginPath();ctx.arc(x,CEIL-12,4,0,7);ctx.fill();}
   // lava (o acqua gelida) con onde
   ctx.fillStyle=LAVA_G;
   if(Q>0){
@@ -1271,7 +1383,7 @@ let cloudQ=Promise.resolve(), cloudNick="";
 function accMsg(t,ok){const m=$("accMsg");m.textContent=t||"";m.style.color=ok?"var(--good)":"var(--accent)";}
 function errText(e){
   const c=(e&&e.code)||"";
-  const T={"auth/invalid-email":"Email non valida.","auth/missing-email":"Scrivi la tua email.","auth/missing-password":"Scrivi la password.","auth/weak-password":"Password troppo corta (almeno 6 caratteri).","auth/email-already-in-use":"Questa email ha già un account. Usa Accedi.","auth/user-not-found":"Account non trovato.","auth/wrong-password":"Password sbagliata.","auth/invalid-credential":"Email o password sbagliate.","auth/too-many-requests":"Troppi tentativi. Riprova tra poco.","auth/network-request-failed":"Nessuna connessione.","x/name":"Scegli un nome utente di 3-14 caratteri.","x/unverified":"Email non ancora confermata. Apri il link che ti ho inviato (anche nello spam).","permission-denied":"Il server ha rifiutato l'operazione. Controlla le regole di Firestore."};
+  const T={"auth/invalid-email":"Email non valida.","auth/missing-email":"Scrivi la tua email.","auth/missing-password":"Scrivi la password.","auth/weak-password":"Password troppo corta (almeno 6 caratteri).","auth/email-already-in-use":"Questa email ha già un account. Usa Accedi.","auth/user-not-found":"Account non trovato.","auth/wrong-password":"Password sbagliata.","auth/invalid-credential":"Email o password sbagliate.","auth/too-many-requests":"Troppi tentativi. Riprova tra poco.","auth/network-request-failed":"Nessuna connessione.","x/name":"Scegli un nome utente di 3-14 caratteri.","x/unverified":"Email non ancora confermata. Apri il link che ti ho inviato (anche nello spam).","permission-denied":"il server ha rifiutato l'operazione (permission-denied). Controlla le regole di Firestore.","unavailable":"il server non risponde, riprova tra poco."};
   return T[c]||("Errore: "+(c||(e&&e.message)||"sconosciuto"));
 }
 function accRender(){
@@ -1321,17 +1433,31 @@ async function cloudSync(u){
     if(!$("account").hidden) accMsg(note||"Progressi sincronizzati.",true);
   }catch(e){ if(!$("account").hidden) accMsg("Non riesco a sincronizzare: "+errText(e)); }
 }
+function cloudBuy(sk){
+  const u=ACC.user; if(!u||!u.emailVerified||SAVE.uid!==u.uid) return false;
+  const msg=$("shopMsg"); msg.style.color="var(--good)"; msg.textContent="Acquisto in corso...";
+  document.querySelectorAll("#shopGrid button").forEach(x=>x.disabled=true);
+  const pts=SAVE.pts-sk.price, owned=SAVE.owned.concat([sk.id]);
+  cloudQ=cloudQ.then(()=>ACC.save(u.uid,{op:"buy",bought:sk.id,owned:owned,pts:pts,eq:sk.id,rev:(SAVE.rev|0)+1})).then(()=>{
+    SAVE.pts=pts;SAVE.owned=owned;SAVE.eq=sk.id;persist();sfx("buy");msg.textContent="";renderShop();
+  }).catch(async e=>{
+    msg.style.color="var(--accent)"; msg.textContent="Acquisto non riuscito: "+errText(e);
+    await cloudResync(u,e,true); renderShop();
+  });
+  return true;
+}
 function cloudOp(data){
   const u=ACC.user; if(!u||!u.emailVerified||SAVE.uid!==u.uid) return;
   data.rev=SAVE.rev|0;
-  cloudQ=cloudQ.then(()=>ACC.save(u.uid,data)).catch(async e=>{ if(e&&e.code==="permission-denied") await cloudResync(u); });
+  cloudQ=cloudQ.then(()=>ACC.save(u.uid,data)).catch(async e=>{ await cloudResync(u,e); });
 }
-async function cloudResync(u){
+async function cloudResync(u,err,quiet){
   try{
     const c=await ACC.load(u.uid);
     if(c){applyCloud(c);persistLocal();showBest();if(!$("shop").hidden)renderShop();
-      const m="Il server ha rifiutato un'operazione: ho ripristinato i dati del tuo account.";
-      $("accInfo").textContent=m; if($("shopMsg"))$("shopMsg").textContent=m; accRender();}
+      if(!quiet){const m="Il server non ha accettato un'operazione ("+((err&&(err.code||err.message))||"errore")+"): ho ripristinato i dati del tuo account.";
+        $("accInfo").textContent=m; if($("shopMsg")){$("shopMsg").style.color="var(--accent)";$("shopMsg").textContent=m;}}
+      accRender();}
   }catch(e){}
 }
 function cloudNickSync(){
@@ -1354,14 +1480,14 @@ async function accDo(fn,okText){
 $("accChip").addEventListener("click",()=>{hideAll();$("account").hidden=false;accRender();accMsg("");});
 $("accBack").addEventListener("click",()=>{$("account").hidden=true;$("menu").hidden=false;showBest();});
 $("accLogin").addEventListener("click",()=>accDo(async(e,p)=>{
-  const r=await ACC.signIn(e,p); const u=(r&&r.user)||ACC.user;
+  const r=await ACC.signIn(e,p,$("accRemember").checked); const u=(r&&r.user)||ACC.user;
   if(u&&!u.emailVerified){const x=new Error("");x.code="x/unverified";throw x;}
 },"Accesso effettuato."));
 $("accSignup").addEventListener("click",()=>accDo(async(e,p)=>{
   const nm=$("accName").value.trim();
   if(nm.length<3||nm.length>14){const x=new Error("");x.code="x/name";throw x;}
   SAVE.nick=nm; nick=nm; $("nick").value=nm; persistLocal();
-  const r=await ACC.signUp(e,p); await ACC.sendVerify((r&&r.user)||ACC.user); accRender();
+  const r=await ACC.signUp(e,p,$("accRemember").checked); await ACC.sendVerify((r&&r.user)||ACC.user); accRender();
 },"Account creato. Ti ho inviato un'email di conferma."));
 $("accCheck").addEventListener("click",async()=>{
   accMsg("Controllo...",true);
