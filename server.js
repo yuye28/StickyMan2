@@ -30,29 +30,31 @@ function getCerts(cb) {
   req.on("error", cb); req.setTimeout(8000, () => req.destroy());
 }
 const b64u = s => Buffer.from(s.replace(/-/g, "+").replace(/_/g, "/"), "base64");
-function checkToken(tok, certs, project, now) {            // ritorna {email, uid} oppure null
+function checkToken(tok, certs, project, now, info) {
+  const no = w => { if (info) info.why = w; return null; };            // ritorna {email, uid} oppure null
   try {
-    const parts = String(tok).split("."); if (parts.length !== 3) return null;
+    const parts = String(tok).split("."); if (parts.length !== 3) return no("sig");
     const head = JSON.parse(b64u(parts[0]).toString()), pay = JSON.parse(b64u(parts[1]).toString());
-    if (head.alg !== "RS256" || !certs[head.kid]) return null;
+    if (head.alg !== "RS256" || !certs[head.kid]) return no("sig");
     const ok = crypto.createVerify("RSA-SHA256").update(parts[0] + "." + parts[1]).verify(certs[head.kid], b64u(parts[2]));
-    if (!ok) return null;
+    if (!ok) return no("sig");
     const t = Math.floor((now || Date.now()) / 1000);
-    if (pay.aud !== project || pay.iss !== "https://securetoken.google.com/" + project) return null;
-    if (!(pay.exp > t) || !(pay.iat <= t + 120) || !pay.sub) return null;
-    if (pay.email_verified !== true || typeof pay.email !== "string") return null;
+    if (pay.aud !== project || pay.iss !== "https://securetoken.google.com/" + project) { if (info) { info.got = pay.aud; info.want = project; } return no("aud"); }
+    if (!(pay.exp > t) || !(pay.iat <= t + 120) || !pay.sub) return no("exp");
+    if (pay.email_verified !== true || typeof pay.email !== "string") return no("unverified");
     return { email: pay.email.toLowerCase(), uid: pay.sub };
-  } catch (e) { return null; }
+  } catch (e) { return no("sig"); }
 }
 function authAdmin(c, tok) {
   if (!PROJECT) return send(c, { t: "adm", ok: false, m: "no-project" });
   getCerts((err, certs) => {
     if (err || c.dead) return send(c, { t: "adm", ok: false, m: "certs" });
-    const u = checkToken(tok, certs, PROJECT);
+    const inf = {};
+    const u = checkToken(tok, certs, PROJECT, undefined, inf);
     c.admin = !!(u && u.email === ADMIN_EMAIL);
     if (c.admin) c.p.fd = 1; else delete c.p.fd;
     if (c.room && !c.spy) broadcast(c.room, { t: "pr", peer: c.id, p: { fd: c.admin ? 1 : null } }, c);
-    send(c, { t: "adm", ok: c.admin });
+    send(c, { t: "adm", ok: c.admin, m: c.admin ? undefined : (u ? "email" : inf.why), got: u ? u.email : inf.got, want: inf.want });
   });
 }
 

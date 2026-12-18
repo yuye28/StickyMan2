@@ -4,7 +4,7 @@
   var base=String(window.YUYE_SERVER||"").replace(/\/+$/,"");
   if(!base){window.YuyeNet=null;return;}
   var wsUrl=base.replace(/^http/i,"ws");
-  var ws=null, openP=null, hb=null, cur=null, retry=0, retryT=null, statusCb=null, tokenFn=null, isAdm=false, listW=null, kickCb=null;
+  var ws=null, openP=null, hb=null, cur=null, retry=0, retryT=null, statusCb=null, tokenFn=null, isAdm=false, admI=null, listW=null, kickCb=null;
 
   function send(o){ if(ws&&ws.readyState===1){try{ws.send(JSON.stringify(o));}catch(e){}} }
   function status(t){ if(statusCb){try{statusCb(t);}catch(e){}} }
@@ -68,7 +68,7 @@
 
   function onMsg(ev){
     var m; try{m=JSON.parse(ev.data);}catch(e){return;}
-    if(m.t==="adm"){ isAdm=!!m.ok; if(!isAdm&&m.m&&window.console)console.log("admin:",m.m); return; }
+    if(m.t==="adm"){ isAdm=!!m.ok; admI={ok:isAdm,m:m.m,got:m.got,want:m.want}; if(!isAdm&&m.m&&window.console)console.log("admin:",m.m); return; }
     if(m.t==="adm_rooms"){ if(listW){var lw=listW;listW=null;lw(m);} return; }
     if(m.t==="kicked"){ var kr=cur; cur=null; if(kr)kr.hs=[]; if(kickCb){try{kickCb();}catch(e){}} return; }
     var r=cur; if(!r) return;
@@ -107,6 +107,7 @@
     watch:function(code,cb){return enter("watch",code,cb);},
     setToken:function(fn){ tokenFn=fn; if(ws&&ws.readyState===1) sendAuth(); },
     isAdmin:function(){ return isAdm; },
+    admInfo:function(){ return admI; },
     onKick:function(fn){ kickCb=fn; },
     kick:function(peer){ send({t:"adm_kick",peer:peer}); },
     list:function(){

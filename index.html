@@ -65,6 +65,17 @@ textarea{resize:none;font:inherit}
 .prof{display:flex;align-items:center;gap:14px;margin:8px 0 6px}
 .bonus{background:var(--soft);border:2px dashed var(--accent);border-radius:12px;padding:8px 10px;margin:8px 0;font-weight:700;font-size:.9rem}
 .best{font-weight:800;color:var(--ink)}
+.lvl{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:4px 0 10px}
+.lvlbar{flex:1 0 100%;height:10px;border-radius:6px;background:rgba(20,14,70,.14);overflow:hidden}
+.lvlbar i{display:block;height:100%;width:2%;background:linear-gradient(90deg,#ffb703,#ff7a45);border-radius:6px}
+#lvlTxt{font-weight:800;font-size:.88rem;flex:1}
+.lvl button{padding:6px 12px;font-size:.85rem;min-height:0}
+#chestCard{text-align:center}
+#chestSvg{width:170px;height:140px;margin:8px auto 0;display:block}
+#chestLid{transform-origin:20px 70px;transition:transform .5s cubic-bezier(.3,1.6,.5,1)}
+#chestSvg.open #chestLid{transform:rotate(-38deg) translate(-6px,-4px)}
+#chestRes{font-family:"Permanent Marker",cursive;font-size:2rem;margin:10px 0 0;min-height:2.4rem}
+#chestRes.jack{color:#e09f00;font-size:2.4rem}
 .credit{margin:16px 0 0;text-align:center;font-size:.7rem;font-weight:700;letter-spacing:.08em;color:var(--ink2);opacity:.75}
 .shophead{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:6px}
 .pts{font-family:var(--font-display);font-size:1.4rem;color:var(--accent)}
@@ -99,6 +110,7 @@ textarea{resize:none;font:inherit}
     <h1>Stickyman2</h1>
     <p>Tieni premuto lo schermo (o la barra spaziatrice) per lanciare la ragnatela sul soffitto. Lascia per volare e fare la capriola. Arriva per primo al traguardo.</p>
     <p class="best" id="best"></p>
+    <div class="lvl"><div class="lvlbar"><i id="lvlBar"></i></div><span id="lvlTxt"></span><button id="openChest" disabled>Forzieri: nessuno</button></div>
     <label for="nick">Il tuo nome</label>
     <input type="text" id="nick" maxlength="14" autocomplete="off">
     <label for="mapMenu">Mappa</label>
@@ -126,6 +138,7 @@ textarea{resize:none;font:inherit}
     <div class="row"><button id="openShop">Negozio skin</button><button id="gfxBtn">Grafica: automatica</button></div>
     <p class="hint" id="accInfo" style="margin:8px 0 0"></p>
     <div class="row" id="admRow" hidden><button id="openAdmin">Pannello fondatore</button></div>
+    <p class="hint" style="margin:6px 0 0;font-size:.72rem;opacity:.7" id="verTxt"></p>
     <p class="credit">Fatto da Yuye</p>
   </div>
 </div>
@@ -156,6 +169,22 @@ textarea{resize:none;font:inherit}
   </div>
 </div>
 
+<div class="ov" id="chest" hidden>
+  <div class="card" id="chestCard">
+    <h2>Forziere</h2>
+    <svg id="chestSvg" viewBox="0 0 170 140" aria-hidden="true">
+      <ellipse cx="85" cy="128" rx="62" ry="8" fill="rgba(20,14,70,.2)"/>
+      <rect x="25" y="68" width="120" height="56" rx="8" fill="#a86a2b" stroke="#4a2c10" stroke-width="4"/>
+      <rect x="25" y="86" width="120" height="8" fill="#7a4a1a"/>
+      <g id="chestLid"><path d="M25 70 V50 Q25 22 85 22 Q145 22 145 50 V70 Z" fill="#c98332" stroke="#4a2c10" stroke-width="4"/><rect x="25" y="52" width="120" height="8" fill="#8a5a22"/></g>
+      <rect x="72" y="76" width="26" height="24" rx="4" fill="#ffd23f" stroke="#4a2c10" stroke-width="3"/><circle cx="85" cy="88" r="3.5" fill="#4a2c10"/>
+    </svg>
+    <p id="chestRes"></p>
+    <p class="hint" id="chestInfo"></p>
+    <div class="row" style="margin-top:12px"><button class="primary" id="chestOpen">Apri</button><button id="chestBack">Indietro</button></div>
+  </div>
+</div>
+
 <div class="ov" id="shop" hidden>
   <div class="card wide">
     <div class="shophead"><h2 style="margin:0">Negozio skin</h2><div class="pts"><span id="shopPts">0</span> punti</div></div>
@@ -170,6 +199,7 @@ textarea{resize:none;font:inherit}
   <div class="card">
     <h2>Pannello fondatore</h2>
     <p class="hint">Visibile solo al tuo account. Il server controlla la tua identità: gli altri non possono usare questi comandi.</p>
+    <p class="hint" id="admWho" style="margin:0"></p>
     <h3 class="adh">Partite in corso <span id="admCount"></span></h3>
     <div id="admRooms" class="admlist"></div>
     <div class="row" style="margin-top:8px"><button id="admRefresh">Aggiorna</button></div>
@@ -177,7 +207,7 @@ textarea{resize:none;font:inherit}
     <label class="chk" for="admGod"><input type="checkbox" id="admGod"> Invincibile</label>
     <label class="chk" for="admBoost"><input type="checkbox" id="admBoost"> Super velocità</label>
     <p class="hint" style="margin:2px 0 0">Con gli strumenti attivi la gara non dà punti né record. Durante la gara compare il tasto "Avanti".</p>
-    <div class="row" style="margin-top:10px"><button id="admPts">+1000 punti</button><button id="admSkins">Sblocca tutte le skin</button></div>
+    <div class="row" style="margin-top:10px"><button id="admPts">+1000 punti</button><button id="admXp">+500 XP</button><button id="admSkins">Sblocca tutte le skin</button></div>
     <div class="msg" id="admMsg"></div>
     <div class="row" style="margin-top:12px"><button id="admBack">Indietro</button></div>
   </div>
@@ -236,6 +266,7 @@ textarea{resize:none;font:inherit}
     <h2 id="resTitle">Classifica</h2>
     <ol id="resList"></ol>
     <p class="best" id="resPts"></p>
+    <p class="best" id="resXp" style="color:var(--accent)"></p>
     <div class="hint" id="resNote"></div>
     <div class="row" style="margin-top:12px">
       <button class="primary" id="again">Rigioca</button>
@@ -635,21 +666,21 @@ const SKINS=[
     g.stroke();
     g.fillStyle="#ff2d2d";g.beginPath();g.arc(0,-15.2,2.5,0,7);g.fill();
     g.fillStyle="#222";g.beginPath();g.arc(-3,-19,.9,0,7);g.arc(3,-19,.9,0,7);g.fill();}},
-  {id:"founder",name:"Fondatore",price:0,founder:true,body:"#f4f0ff",limb:"#9b1020",head:"#ffffff",ol:"rgba(40,10,40,.55)",deco(g){
-    // ali: a sinistra piume d'angelo, a destra ala di pipistrello
-    g.fillStyle="#ffffff";g.strokeStyle="rgba(60,40,90,.45)";g.lineWidth=1;
-    g.beginPath();g.moveTo(-2,-9);g.quadraticCurveTo(-12,-24,-19,-17);g.quadraticCurveTo(-15,-14,-18,-9);g.quadraticCurveTo(-13,-8,-14,-3);g.quadraticCurveTo(-8,-3,-2,-5);g.closePath();g.fill();g.stroke();
-    g.fillStyle="#7a0b18";
-    g.beginPath();g.moveTo(2,-9);g.lineTo(12,-23);g.lineTo(14,-15);g.lineTo(19,-14);g.lineTo(14,-10);g.lineTo(16,-4);g.lineTo(9,-6);g.lineTo(2,-4);g.closePath();g.fill();g.stroke();
-    // testa: metà destra rossa
-    g.fillStyle="#d62839";g.beginPath();g.arc(0,-17,7.2,-Math.PI/2,Math.PI/2);g.closePath();g.fill();
-    g.strokeStyle="rgba(40,10,40,.6)";g.lineWidth=1;g.beginPath();g.moveTo(0,-24.2);g.lineTo(0,-9.8);g.stroke();
-    // aureola (angelo) e corno (diavolo)
-    g.strokeStyle="#ffd23f";g.lineWidth=2;g.beginPath();g.ellipse(-3.4,-28.4,5,1.9,-.08,0,7);g.stroke();
-    g.fillStyle="#7a0b18";g.beginPath();g.moveTo(2.4,-23.4);g.quadraticCurveTo(4.2,-30,9.6,-31.4);g.quadraticCurveTo(7,-27,7.4,-22.6);g.closePath();g.fill();
+  {id:"founder",name:"Fondatore",price:0,founder:true,body:"#f4f0ff",limb:"#f4f0ff",head:"#ffffff",ol:"rgba(40,10,40,.55)",alt:{body:"#c1121f",limb:"#7a0b18",head:"#e5384a"},deco(g){
+    // ali: piume bianche a sinistra, ala di pipistrello a destra
+    g.lineWidth=1;g.strokeStyle="rgba(60,40,90,.5)";g.fillStyle="#ffffff";
+    g.beginPath();g.moveTo(-1,-9);g.quadraticCurveTo(-11,-26,-20,-19);g.quadraticCurveTo(-16,-15,-19,-11);g.quadraticCurveTo(-14,-9,-15,-4);g.quadraticCurveTo(-8,-3,-1,-5);g.closePath();g.fill();g.stroke();
+    g.fillStyle="#6a0a16";
+    g.beginPath();g.moveTo(1,-9);g.lineTo(11,-25);g.lineTo(13,-16);g.lineTo(20,-15);g.lineTo(14,-10);g.lineTo(17,-3);g.lineTo(9,-6);g.lineTo(1,-4);g.closePath();g.fill();g.stroke();
+    // coda da diavolo con punta
+    g.strokeStyle="#7a0b18";g.lineWidth=2.2;g.lineCap="round";g.beginPath();g.moveTo(1,7);g.quadraticCurveTo(13,9,12,-1);g.stroke();
+    g.fillStyle="#7a0b18";g.beginPath();g.moveTo(12,-5.4);g.lineTo(8.6,0.4);g.lineTo(15.6,0.4);g.closePath();g.fill();
+    // aureola (sinistra) e corno (destra)
+    g.strokeStyle="#ffd23f";g.lineWidth=2;g.beginPath();g.ellipse(-3.6,-28.6,5,1.9,-.08,0,7);g.stroke();
+    g.fillStyle="#5a0612";g.beginPath();g.moveTo(2.4,-23.4);g.quadraticCurveTo(4.2,-30.4,10,-32);g.quadraticCurveTo(7,-27,7.4,-22.6);g.closePath();g.fill();
     // occhi: dolce a sinistra, cattivo a destra
-    g.fillStyle="#2b2b3a";g.beginPath();g.arc(-3,-17,1.2,0,7);g.fill();
-    g.beginPath();g.moveTo(1.6,-18.6);g.lineTo(5.6,-17);g.lineTo(1.8,-15.8);g.closePath();g.fill();}},
+    g.fillStyle="#2b2b3a";g.beginPath();g.arc(-3.1,-17,1.2,0,7);g.fill();
+    g.beginPath();g.moveTo(1.6,-18.7);g.lineTo(5.8,-17);g.lineTo(1.8,-15.7);g.closePath();g.fill();}},
   {id:"ginger",name:"Pan di zenzero",price:140,xmas:true,body:"#b86b30",head:"#c9803f",deco(g){
     g.fillStyle="#fff";g.beginPath();g.arc(-2.6,-18.5,1.2,0,7);g.arc(2.6,-18.5,1.2,0,7);g.fill();
     g.strokeStyle="#fff";g.lineWidth=1.3;g.beginPath();g.arc(0,-15.8,3,.2,Math.PI-.2);g.stroke();
@@ -693,9 +724,9 @@ const MORE=[
  ["capblu","Cappellino blu",60,"#3a86ff","#3a86ff","#ffe1c4","cap","#1d4ed8","#0b2a7a"],
  ["capverde","Cappellino verde",60,"#2d9d4f","#2d9d4f","#ffe1c4","cap","#16803c","#0b4a22"],
  ["cilindro","Gentiluomo",90,"#2b2b3a","#2b2b3a","#ffe1c4","top","#14141c","#c1121f"],
- ["diavoletto","Diavoletto",110,"#d62828","#d62828","#ff8a80","horns","#7a0000"],
+ ["marinaio","Marinaio",80,"#1d4e89","#1d4e89","#ffe1c4","cap","#ffffff","#1d4e89"],
  ["punk","Punk",100,"#2ec4b6","#2ec4b6","#ffe1c4","mohawk","#ff2e97"],
- ["angelo","Angioletto",130,"#fff4d6","#fff4d6","#fffaf0","halo","#ffd23f"],
+ ["giardiniere","Giardiniere",80,"#55a630","#55a630","#ffe1c4","cowboy","#d4a373","#55a630"],
  ["astronauta","Astronauta",160,"#e8eef7","#e8eef7","#cfe8ff","helmet","#f1f5f9","#ff6b6b"],
  ["festa","Festaiolo",70,"#f15bb5","#f15bb5","#ffe1c4","party","#9b5de5","#fee440"],
  ["gattino","Gattino",90,"#f4a261","#f4a261","#ffd9a8","cat","#f4a261","#ffb3c1"],
@@ -777,10 +808,15 @@ function figure(g,skinId,col,P){
   g.lineCap="round";g.lineJoin="round";
   const ol=sk.ol||"rgba(10,10,40,.5)", full=Q>0||P.m==="idle";
   if(full){g.lineWidth=7.6;g.strokeStyle=ol;g.stroke(torso);g.stroke(arms);g.stroke(legs);}
-  g.lineWidth=4.4;g.strokeStyle=body;g.stroke(torso);g.stroke(arms);g.strokeStyle=limb;g.stroke(legs);
-  g.beginPath();g.arc(0,-17,7.2,0,7);
-  if(full){g.lineWidth=6.2;g.strokeStyle=ol;g.stroke();}
-  g.fillStyle=sk.head||"#fff";g.fill();g.lineWidth=3;g.strokeStyle=body;g.stroke();
+  const paint=(b,l,h)=>{
+    g.lineWidth=4.4;g.strokeStyle=b;g.stroke(torso);g.stroke(arms);g.strokeStyle=l;g.stroke(legs);
+    g.beginPath();g.arc(0,-17,7.2,0,7);
+    if(full){g.lineWidth=6.2;g.strokeStyle=ol;g.stroke();}
+    g.fillStyle=h;g.fill();g.lineWidth=3;g.strokeStyle=b;g.stroke();
+  };
+  paint(body,limb,sk.head||"#fff");
+  if(sk.alt){g.save();g.beginPath();g.rect(0,-60,70,140);g.clip();paint(sk.alt.body,sk.alt.limb,sk.alt.head);g.restore();
+    g.strokeStyle="rgba(40,10,40,.55)";g.lineWidth=1;g.beginPath();g.moveTo(0,-24.2);g.lineTo(0,-9.8);g.stroke();}
   if(sk.deco) sk.deco(g);
 }
 
@@ -797,10 +833,10 @@ let roomCap=null, room=null, usingLobby=false, offPeers=null, roomName="", joinT
 let nick="";
 const STARS=Array.from({length:60},(_,i)=>({x:(i*97%100)/100,y:((i*53)%100)/100*.55,r:i%5===0?1.6:1}));
 
-let SAVE={pts:0,owned:["classic"],eq:"classic",best:0,nick:"",gfx:"auto",rev:0,uid:"",bio:"",av:""};
+let SAVE={pts:0,owned:["classic"],eq:"classic",best:0,nick:"",gfx:"auto",xp:0,ch:0,rev:0,uid:"",bio:"",av:""};
 try{
   const s=JSON.parse(localStorage.getItem("yuye-save")||"null");
-  if(s&&typeof s.pts==="number") SAVE={pts:s.pts|0,owned:(s.owned||[]).filter(id=>SK[id]),eq:SK[s.eq]?s.eq:"classic",best:+s.best||0,nick:String(s.nick||""),gfx:["auto","high","low"].includes(s.gfx)?s.gfx:"auto",rev:+s.rev||0,uid:String(s.uid||""),bio:String(s.bio||"").slice(0,120),av:(typeof s.av==="string"&&s.av.startsWith("data:image/")&&s.av.length<12000)?s.av:""};
+  if(s&&typeof s.pts==="number") SAVE={pts:s.pts|0,owned:(s.owned||[]).filter(id=>SK[id]),eq:SK[s.eq]?s.eq:"classic",best:+s.best||0,nick:String(s.nick||""),gfx:["auto","high","low"].includes(s.gfx)?s.gfx:"auto",xp:Math.max(0,s.xp|0),ch:Math.max(0,s.ch|0),rev:+s.rev||0,uid:String(s.uid||""),bio:String(s.bio||"").slice(0,120),av:(typeof s.av==="string"&&s.av.startsWith("data:image/")&&s.av.length<12000)?s.av:""};
 }catch(e){}
 if(!SAVE.owned.includes("classic")) SAVE.owned.push("classic");
 if(!SAVE.owned.includes(SAVE.eq)) SAVE.eq="classic";
@@ -813,7 +849,20 @@ nick=SAVE.nick||"Giocatore"+Math.floor(10+Math.random()*90);
 $("nick").value=nick;
 function getNick(){nick=($("nick").value.trim()||nick).slice(0,14);SAVE.nick=nick;persist();if(typeof cloudNickSync==="function")cloudNickSync();return nick}
 function fmt(ms){const s=ms/1000,m=Math.floor(s/60);return m+":"+(s%60).toFixed(2).padStart(5,"0")}
-function showBest(){$("best").textContent="Punti: "+SAVE.pts+(SAVE.best?"  ·  Record: "+fmt(SAVE.best):"");}
+/* Livelli: il livello L si raggiunge con 30·L·(L-1) punti esperienza. Ogni livello dà un forziere. Le mappe si sbloccano coi livelli. */
+const MAP_LV=[1,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17], XPB={1:20,2:35,3:55};
+const lvOf=x=>Math.floor((1+Math.sqrt(1+x/7.5))/2), xpFor=L=>30*L*(L-1);
+const myLevel=()=>lvOf(SAVE.xp|0), mapLv=i=>MAP_LV[i]||1, mapOpen=i=>FD||myLevel()>=mapLv(i);
+const chestsReady=()=>Math.max(0,myLevel()-1-(SAVE.ch|0));
+function showBest(){
+  $("best").textContent="Punti: "+SAVE.pts+(SAVE.best?"  ·  Record: "+fmt(SAVE.best):"");
+  const L=myLevel(), a=xpFor(L), b=xpFor(L+1), n=chestsReady();
+  $("lvlTxt").textContent="Livello "+L+"  ·  "+((SAVE.xp|0)-a)+" / "+(b-a)+" XP";
+  $("lvlBar").style.width=Math.max(2,Math.min(100,((SAVE.xp|0)-a)/(b-a)*100))+"%";
+  $("openChest").textContent=n>0?"Apri forziere ("+n+")":"Forzieri: nessuno";
+  $("openChest").classList.toggle("primary",n>0); $("openChest").disabled=n<=0;
+  if(typeof refreshMaps==="function") refreshMaps();
+}
 showBest();
 
 function resize(){
@@ -1076,14 +1125,21 @@ function applySel(){
   if(phase==="idle"){buildTrack(mapIdx,level);buildPano(MAPS[mapIdx]);}
   pres({mp:mapIdx,lv:level});
 }
+function refreshMaps(){
+  document.querySelectorAll(".mapsel").forEach(s=>{
+    s.textContent="";
+    MAPS.forEach((m,i)=>{const o=document.createElement("option");o.value=String(i);const ok=mapOpen(i);o.textContent=ok?m.name:m.name+" (livello "+mapLv(i)+")";o.disabled=!ok;s.append(o);});
+    s.value=String(mapIdx);
+  });
+}
 document.querySelectorAll(".mapsel").forEach(s=>{
-  MAPS.forEach((m,i)=>{const o=document.createElement("option");o.value=String(i);o.textContent=m.name;s.append(o);});
-  s.addEventListener("change",()=>{mapIdx=+s.value;applySel();});
+  s.addEventListener("change",()=>{if(!mapOpen(+s.value)){s.value=String(mapIdx);return;}mapIdx=+s.value;applySel();});
 });
+refreshMaps();
 document.querySelectorAll(".lvlseg button").forEach(b=>b.addEventListener("click",()=>{level=+b.dataset.l;applySel();}));
 
 /* ---------- avvio gara ---------- */
-function hideAll(){for(const id of ["menu","lobby","results","shop","account","admin"])$(id).hidden=true}
+function hideAll(){for(const id of ["menu","lobby","results","shop","chest","account","admin"])$(id).hidden=true}
 function pres(o){if(room){try{const r=room.presence(o);if(r&&r.catch)r.catch(()=>{});}catch(e){}}}
 function startRace(opts){
   audioInit();
@@ -1222,7 +1278,7 @@ function quickTick(){
   const wait=n>=COLORS_ROSTER.length?1500:7000;
   quickLeft=quickT2?Math.max(0,Math.ceil((wait-(now-quickT2))/1000)):0;
   const h=hostPeer(list);
-  if(h&&h.sameTab&&quickT2&&now-quickT2>=wait&&now-joinT>2000){quickT2=0;hostStart(Math.floor(Math.random()*MAPS.length),1+Math.floor(Math.random()*3));}
+  if(h&&h.sameTab&&quickT2&&now-quickT2>=wait&&now-joinT>2000){quickT2=0;{const ok=MAPS.map((m,i)=>i).filter(mapOpen);hostStart(ok[Math.floor(Math.random()*ok.length)],1+Math.floor(Math.random()*3));}}
 }
 setInterval(()=>{quickTick();if(room&&phase==="idle"&&!$("lobby").hidden)renderLobby()},700);
 
@@ -1265,9 +1321,17 @@ function award(){
   const esc=mode==="escape";
   const place=esc?0:RS.filter(r=>!r.me&&r.f!=null&&r.f<me.fin).length;
   const pts=Math.round(LV[raceLvl].pts*(PLACE_MUL[Math.min(place,PLACE_MUL.length-1)]));
-  SAVE.pts+=pts; if(!esc&&(!SAVE.best||me.fin<SAVE.best)) SAVE.best=Math.round(me.fin);
-  persist(); if(typeof cloudOp==="function")cloudOp({op:"win",pts:SAVE.pts,best:SAVE.best}); return pts;
+  const xp=XPB[raceLvl]+(esc?20:[20,10,5,0][Math.min(place,3)]);
+  const lb=myLevel(); SAVE.pts+=pts; SAVE.xp=(SAVE.xp|0)+xp; lastXp=xp; lastUp=[lb,myLevel()];
+  if(!esc&&(!SAVE.best||me.fin<SAVE.best)) SAVE.best=Math.round(me.fin);
+  persist(); if(typeof cloudRace==="function") cloudRace(pts,xp); showBest(); return pts;
 }
+function awardCaught(){
+  if(rewarded||!me||MOD.used) return;
+  rewarded=true; const xp=10, lb=myLevel(); SAVE.xp=(SAVE.xp|0)+xp; lastXp=xp; lastUp=[lb,myLevel()];
+  persist(); if(typeof cloudRace==="function") cloudRace(0,xp); showBest();
+}
+let lastXp=0, lastUp=[1,1];
 let lastWon=0;
 function renderResults(){
   const rk=ranking(), ul=$("resList"); ul.textContent="";
@@ -1281,6 +1345,8 @@ function renderResults(){
   });
   $("resTitle").textContent=mode==="escape"?(caught?"Preso dai ninja!":"Sei scappato!"):(rk[0]&&rk[0].me&&me.fin!=null)?"Hai vinto!":"Traguardo!";
   $("resPts").textContent="+"+lastWon+" punti  ·  Totale: "+SAVE.pts;
+  let xt=lastXp?"+"+lastXp+" XP":""; if(lastXp&&lastUp[1]>lastUp[0]){xt+="  ·  Livello "+lastUp[1]+"! Nuovo forziere";const nm=MAPS.filter((m,i)=>mapLv(i)>lastUp[0]&&mapLv(i)<=lastUp[1]).map(m=>m.name);if(nm.length)xt+="  ·  Mappa sbloccata: "+nm.join(", ");}
+  $("resXp").textContent=xt;
   if(mode==="online"){
     const h=hostPeer(peersOf()), amHost=!!(h&&h.sameTab);
     if(quickMode){$("again").textContent="Un'altra partita";$("again").hidden=false;$("resNote").textContent="";}
@@ -1292,6 +1358,32 @@ function renderResults(){
     $("again").hidden=false;$("again").textContent="Rigioca";$("resNote").textContent="";$("toMenu").textContent="Menu";
   }
 }
+
+/* ---------- forzieri ---------- */
+let chestBusy=false;
+function chestShow(){
+  hideAll();$("chest").hidden=false;const n=chestsReady();
+  $("chestSvg").classList.remove("open");$("chestRes").textContent="";$("chestRes").classList.remove("jack");
+  $("chestOpen").hidden=n<=0;$("chestOpen").disabled=false;
+  $("chestInfo").textContent=n>0?"Hai "+n+(n===1?" forziere":" forzieri")+" da aprire. Dentro ci sono 100 punti e, una volta su cento, ben 1000!":"Sali di livello per ottenere altri forzieri.";
+}
+async function chestOpen(){
+  if(chestBusy||chestsReady()<=0) return;
+  chestBusy=true;$("chestOpen").disabled=true;
+  const reward=Math.random()<.01?1000:100;
+  let ok=true;
+  if(typeof cloudChest==="function") ok=await cloudChest(reward);
+  else{SAVE.pts+=reward;SAVE.ch=(SAVE.ch|0)+1;persist();}
+  chestBusy=false;
+  if(ok!==true){$("chestInfo").textContent=ok||"Non sono riuscito ad aprire il forziere.";$("chestOpen").disabled=false;return;}
+  $("chestSvg").classList.add("open");sfx("buy");
+  const r=$("chestRes");r.textContent=reward>=1000?"JACKPOT! +1000 punti":"+"+reward+" punti";r.classList.toggle("jack",reward>=1000);
+  showBest();const n=chestsReady();
+  $("chestOpen").hidden=n<=0;$("chestOpen").textContent="Apri un altro ("+n+")";$("chestOpen").disabled=false;
+}
+$("openChest").addEventListener("click",chestShow);
+$("chestOpen").addEventListener("click",chestOpen);
+$("chestBack").addEventListener("click",()=>{$("chest").hidden=true;$("menu").hidden=false;});
 
 /* ---------- negozio ---------- */
 function openShop(){hideAll();$("shop").hidden=false;renderShop();}
@@ -1349,7 +1441,7 @@ function update(dt,now){
     if(MOD.boost&&me.dead<=0&&me.fin==null) me.vx=Math.min(MAXV,me.vx+500*dt);
     chaseTick();
     if(phase==="run"&&mode==="escape"&&caught){
-      phase="done"; me.fin=null; RS=racers(); lastWon=0;
+      phase="done"; me.fin=null; RS=racers(); lastWon=0; awardCaught();
       $("results").hidden=false; renderResults();
     }else if(phase==="run"&&me.fin!=null){
       phase="done";
@@ -1779,13 +1871,31 @@ function admMsg(t,ok){const m=$("admMsg");m.textContent=t||"";m.style.color=ok?"
 function adminOp(f){
   const u=ACC.user; if(!isAdminUser()||SAVE.uid!==u.uid) return false;
   Object.assign(SAVE,f); persist();
-  cloudOp({op:"admin",pts:SAVE.pts,owned:SAVE.owned.slice(),eq:SAVE.eq,best:SAVE.best});
+  if(!rulesNew){admMsg("Aggiorna le regole Firebase (README): senza, il server non accetta i comandi del fondatore.");return false;}
+  cloudOp({op:"admin",pts:SAVE.pts,owned:SAVE.owned.slice(),eq:SAVE.eq,best:SAVE.best,xp:SAVE.xp|0});
   return true;
 }
+function adminEmail(){const u=ACC.user;return !!(u&&String(u.email||"").toLowerCase()===ADMIN_EMAIL);}
 function adminSetup(){
-  const a=isAdminUser(); FD=a; $("admRow").hidden=!a;
+  const a=isAdminUser(); FD=a; $("admRow").hidden=!adminEmail();
   if(window.YuyeNet) YuyeNet.setToken(a?ACC.token:null);
-  if(a&&SAVE.uid===ACC.user.uid&&!SAVE.owned.includes("founder")) adminOp({owned:SAVE.owned.concat(["founder"])});
+  if(typeof showBest==="function") showBest();
+  if(a&&rulesNew&&SAVE.uid===ACC.user.uid&&!cloudHasFounder){cloudHasFounder=true;adminOp({owned:SAVE.owned.includes("founder")?SAVE.owned:SAVE.owned.concat(["founder"])});}
+}
+function admWhy(){
+  const u=ACC.user; if(!u) return "Non hai fatto l'accesso.";
+  if(!adminEmail()) return "Hai fatto l'accesso come "+u.email+": non è l'indirizzo del fondatore ("+ADMIN_EMAIL+").";
+  if(!u.emailVerified) return "L'email del fondatore non è ancora confermata: conferma l'email e riapri il gioco.";
+  const i=window.YuyeNet&&YuyeNet.admInfo&&YuyeNet.admInfo();
+  if(!i) return "Il server delle stanze non risponde ai comandi del fondatore: controlla che server/server.js sia aggiornato su GitHub e che Render abbia finito il deploy.";
+  if(i.ok) return "";
+  const T={"no-project":"Su Render manca la variabile FIREBASE_PROJECT_ID (Environment del servizio server).",
+    "aud":"FIREBASE_PROJECT_ID su Render ("+i.want+") è diverso dal projectId di Firebase ("+i.got+").",
+    "certs":"Il server non riesce a scaricare le chiavi pubbliche di Google. Riprova tra un minuto.",
+    "exp":"Il token di accesso è scaduto: ricarica la pagina.",
+    "email":"Il server ha letto l'account "+(i.got||"?")+" che non è il fondatore.",
+    "unverified":"Il server vede l'email come non confermata: esci, rientra e riprova."};
+  return T[i.m]||("Il server ha rifiutato l'accesso fondatore ("+(i.m||"?")+").");
 }
 /* ---------- account (Firebase) ---------- */
 /* Il server (regole di Firestore) accetta solo operazioni valide: vittoria (+90 punti al massimo, una ogni 15 secondi),
@@ -1822,18 +1932,22 @@ function profRender(){
   $("profNote").textContent=cloudClaimed?(cloudNC>=1?"Hai già usato il cambio del nome utente.":"Puoi cambiare il nome utente una sola volta. Il vecchio nome resta occupato."):"Scegli un nome utente: i nomi sono unici.";
 }
 const WELCOME=100, NAME_RE=/^[A-Za-z0-9_.-]{3,14}$/, ADMIN_EMAIL="caielliandrea@gmail.com";
-let cloudNC=0, cloudClaimed=false, nameConfirm="";
+let cloudNC=0, cloudClaimed=false, nameConfirm="", cloudHasFounder=false, rulesNew=true, xpOK;
+const BUILD="2026-12-18.3";
 function applyCloud(c){
   SAVE.bio=String(c.bio||"").slice(0,120); SAVE.av=(typeof c.avatar==="string"&&c.avatar.startsWith("data:image/"))?c.avatar:"";
   SAVE.pts=c.pts|0; SAVE.owned=(Array.isArray(c.owned)?c.owned:[]).filter(id=>SK[id]); if(!SAVE.owned.includes("classic"))SAVE.owned.push("classic");
   SAVE.eq=SK[c.eq]&&SAVE.owned.includes(c.eq)?c.eq:"classic"; SAVE.best=+c.best||0;
   cloudNick=String(c.nick||""); if(cloudNick){SAVE.nick=cloudNick.slice(0,14);nick=SAVE.nick;$("nick").value=nick;}
-  SAVE.rev=c.rev|0; cloudNC=c.nickChanges|0;
+  SAVE.rev=c.rev|0; cloudNC=c.nickChanges|0; SAVE.xp=c.xp|0; SAVE.ch=c.chests|0; cloudHasFounder=SAVE.owned.includes("founder");
+  if(isAdminUser()&&!SAVE.owned.includes("founder")) SAVE.owned.push("founder");
 }
-function resetLocal(){SAVE.pts=0;SAVE.owned=["classic"];SAVE.eq="classic";SAVE.best=0;SAVE.rev=0;}
+function resetLocal(){SAVE.xp=0;SAVE.ch=0;SAVE.pts=0;SAVE.owned=["classic"];SAVE.eq="classic";SAVE.best=0;SAVE.rev=0;}
 function refundPts(){let p=SAVE.pts;for(const id of SAVE.owned)p+=(SK[id]?SK[id].price:0);return p;}
+async function probeRules(){try{await ACC.nameOwner("zz.probe");rulesNew=true;}catch(e){rulesNew=!(e&&e.code==="permission-denied");}}
 async function cloudSync(u){
   try{
+    await probeRules();
     if(SAVE.uid&&SAVE.uid!==u.uid) resetLocal();                 // dati di un altro account su questo dispositivo
     const c=await ACC.load(u.uid); let note="";
     if(c){
@@ -1842,15 +1956,16 @@ async function cloudSync(u){
     }else{                                                        // primo accesso: parti dai progressi locali, fino a 300 punti
       const carry=Math.min(300,refundPts()), start=carry+WELCOME;
       const nm=(SAVE.nick||"").slice(0,14); let useNick=false;
-      if(NAME_RE.test(nm)){try{useNick=!(await ACC.nameOwner(nm));}catch(e){}}
+      if(NAME_RE.test(nm)&&rulesNew){try{useNick=!(await ACC.nameOwner(nm));}catch(e){}}
       const d={op:"init",pts:start,owned:["classic"],eq:"classic",best:0,rev:0};
-      if(useNick){d.nick=nm; await ACC.saveNick(u.uid,d,nm,true);} else await ACC.save(u.uid,d);
+      if(!rulesNew){d.nick=nm; await ACC.save(u.uid,d); useNick=true;}
+      else if(useNick){d.nick=nm; await ACC.saveNick(u.uid,d,nm,true);} else await ACC.save(u.uid,d);
       SAVE.pts=start;SAVE.owned=["classic"];SAVE.eq="classic";SAVE.best=0;SAVE.rev=0;SAVE.bio="";SAVE.av="";cloudNick=useNick?nm:""; cloudNC=0;
       note="Benvenuto! Hai ricevuto "+WELCOME+" punti gratis"+(carry>0?", più "+carry+" presi dai progressi fatti su questo dispositivo.":".")+(useNick?"":" Il nome scelto non è disponibile: scegline un altro nel profilo.");
     }
     SAVE.uid=u.uid;
     cloudClaimed=false;
-    if(cloudNick&&NAME_RE.test(cloudNick)){                       // account vecchi: prenota il nome attuale se è libero
+    if(rulesNew&&cloudNick&&NAME_RE.test(cloudNick)){                       // account vecchi: prenota il nome attuale se è libero
       try{
         const ow=await ACC.nameOwner(cloudNick);
         if(ow===u.uid) cloudClaimed=true;
@@ -1859,6 +1974,7 @@ async function cloudSync(u){
       }catch(e){}
     }
     persistLocal(); showBest(); accRender(); adminSetup();
+    if(!rulesNew) $("accInfo").textContent="Le regole Firebase non sono aggiornate (guida nel README): nomi unici, esperienza nel cloud, forzieri e fondatore non funzionano finché non le pubblichi.";
     if(!$("account").hidden) accMsg(note||"Progressi sincronizzati.",true);
   }catch(e){ if(!$("account").hidden) accMsg("Non riesco a sincronizzare: "+errText(e)); }
 }
@@ -1889,12 +2005,41 @@ async function cloudResync(u,err,quiet){
       accRender();}
   }catch(e){}
 }
-function cloudNickSync(){}      // con l'account il nome si cambia solo dal profilo (unico, una sola volta)
+function cloudNickSync(){}
+function cloudRace(pts,xp){
+  const u=ACC.user; if(!u||!u.emailVerified||SAVE.uid!==u.uid) return;
+  const base=pts>0?{op:"win",pts:SAVE.pts,best:SAVE.best}:null;
+  cloudQ=cloudQ.then(async()=>{
+    const rev=SAVE.rev|0;
+    if(xpOK!==false&&rulesNew){
+      try{await ACC.save(u.uid,Object.assign({},base||{op:"race"},{xp:SAVE.xp|0,rev}));xpOK=true;return;}
+      catch(e){if(!e||e.code!=="permission-denied")throw e;xpOK=false;}
+    }
+    if(base) await ACC.save(u.uid,Object.assign({},base,{rev}));
+  }).catch(async e=>{await cloudResync(u,e);});
+}
+function cloudChest(reward){
+  const u=ACC.user;
+  if(!u||!u.emailVerified||SAVE.uid!==u.uid){SAVE.pts+=reward;SAVE.ch=(SAVE.ch|0)+1;persist();return true;}
+  if(!rulesNew||xpOK===false) return "Per aprire i forzieri con l'account devi aggiornare le regole Firebase (guida nel README).";
+  return new Promise(done=>{
+    cloudQ=cloudQ.then(async()=>{
+      try{
+        await ACC.save(u.uid,{op:"chest",pts:SAVE.pts+reward,chests:(SAVE.ch|0)+1,rev:SAVE.rev|0});
+        SAVE.pts+=reward;SAVE.ch=(SAVE.ch|0)+1;persist();done(true);
+      }catch(e){
+        await cloudResync(u,e,true);
+        done("Il server non ha accettato l'apertura ("+errText(e)+"). Riprova tra qualche secondo.");
+      }
+    });
+  });
+}      // con l'account il nome si cambia solo dal profilo (unico, una sola volta)
 document.addEventListener("visibilitychange",()=>{
   if(!document.hidden&&ACC.user&&!ACC.user.emailVerified&&ACC.refresh) ACC.refresh().catch(()=>{});   // tornando dall'app di posta
 });
 if(ACC.enabled){
   ACC.handlers.push((u,err)=>{
+    adminSetup();
     if(!u&&ACC.lost&&!$("account").hidden) accMsg("Il browser ha perso la sessione: accedi di nuovo.");
     accRender(); if(u&&u.emailVerified) cloudSync(u); if(err&&!$("account").hidden) accMsg("Servizio account non raggiungibile.");});
   ACC.init();
@@ -1943,8 +2088,12 @@ $("profSave").addEventListener("click",async()=>{
   if(!u||!u.emailVerified||SAVE.uid!==u.uid) return;
   if(!NAME_RE.test(nm)){accMsg("Il nome utente deve avere 3-14 caratteri: lettere, numeri, _ . -");return;}
   if(nm===cloudNick){
-    SAVE.bio=bio; persist(); cloudOp({op:"profile",nick:nm,bio:bio,avatar:SAVE.av||"",nickChanges:cloudNC});
+    SAVE.bio=bio; persist(); cloudOp(rulesNew?{op:"profile",nick:nm,bio:bio,avatar:SAVE.av||"",nickChanges:cloudNC}:{op:"profile",nick:nm,bio:bio,avatar:SAVE.av||""});
     accMsg("Profilo salvato.",true); accRender(); return;
+  }
+  if(!rulesNew){
+    SAVE.nick=nm;nick=nm;$("nick").value=nm;SAVE.bio=bio;cloudNick=nm;persist();cloudOp({op:"profile",nick:nm,bio:bio,avatar:SAVE.av||""});
+    accMsg("Salvato, ma le regole Firebase sono vecchie: il nome non è unico. Aggiornale come spiegato nel README.");accRender();return;
   }
   if(cloudClaimed&&cloudNC>=1){accMsg("Hai già cambiato il nome utente una volta: non si può più cambiare.");return;}
   if(cloudClaimed&&nameConfirm!==nm){nameConfirm=nm;accMsg("Attenzione: il nome si può cambiare una sola volta e quello vecchio resta occupato. Premi di nuovo Salva per confermare.");return;}
@@ -1965,12 +2114,14 @@ $("profSave").addEventListener("click",async()=>{
 async function accOutDo(){try{await cloudQ;await ACC.signOut();}catch(e){}accRender();accMsg("Sei uscito dall'account.",true);}
 $("accLogout").addEventListener("click",accOutDo);
 $("accLogout2").addEventListener("click",accOutDo);
+$("verTxt").textContent="Versione "+BUILD;
 
 /* ---------- pannello fondatore ---------- */
 let admT=null;
 $("openAdmin").addEventListener("click",()=>{
-  if(!isAdminUser()) return;
-  hideAll();$("admin").hidden=false;admMsg("");admRefresh();
+  if(!adminEmail()) return;
+  if(!isAdminUser()){hideAll();$("admin").hidden=false;$("admWho").textContent="Account: "+ACC.user.email+" · versione "+BUILD;admMsg(admWhy());return;}
+  hideAll();$("admin").hidden=false;admMsg("");$("admWho").textContent="Account: "+(ACC.user?ACC.user.email:"-")+" · versione "+BUILD;admRefresh();
   clearInterval(admT);admT=setInterval(()=>{if(!$("admin").hidden)admRefresh(true);else clearInterval(admT);},4000);
 });
 $("admBack").addEventListener("click",()=>{clearInterval(admT);$("admin").hidden=true;$("menu").hidden=false;});
@@ -1978,7 +2129,7 @@ $("admRefresh").addEventListener("click",()=>admRefresh());
 async function admRefresh(quiet){
   if(!window.YuyeNet){admMsg("Il server delle stanze non è configurato.");return;}
   try{const m=await YuyeNet.list();admRender(m);if(!quiet)admMsg("");}
-  catch(e){if(!quiet)admMsg(e.message==="noadmin"?"Il server non ti riconosce come fondatore. Controlla su Render la variabile FIREBASE_PROJECT_ID.":"Non riesco a leggere le partite ("+e.message+").");}
+  catch(e){if(!quiet)admMsg(admWhy()||("Non riesco a leggere le partite ("+e.message+")."));}
 }
 function admBtn(txt,fn){const b=document.createElement("button");b.textContent=txt;b.addEventListener("click",fn);return b;}
 function admRender(m){
@@ -2028,6 +2179,7 @@ if(window.YuyeNet) YuyeNet.onKick(()=>{toMenu();setOnMsg("Il fondatore ti ha rim
 $("admGod").addEventListener("change",()=>{MOD.god=$("admGod").checked;if(MOD.god)MOD.used=true;});
 $("admBoost").addEventListener("change",()=>{MOD.boost=$("admBoost").checked;if(MOD.boost)MOD.used=true;});
 $("admPts").addEventListener("click",()=>{if(adminOp({pts:Math.min(1000000,SAVE.pts+1000)}))admMsg("+1000 punti: totale "+SAVE.pts+".",true);});
+$("admXp").addEventListener("click",()=>{if(adminOp({xp:Math.min(1000000,(SAVE.xp|0)+500)})){showBest();admMsg("+500 XP: livello "+myLevel()+".",true);}});
 $("admSkins").addEventListener("click",()=>{if(adminOp({owned:SKINS.map(x=>x.id)}))admMsg("Tutte le skin sbloccate.",true);});
 $("admJump").addEventListener("click",()=>{if(me&&phase==="run"){MOD.used=true;me.x=Math.min(me.x+1500,FINISH-300);me.att=null;}});
 setInterval(()=>{const v=FD&&!!me&&phase==="run";if($("admJump").hidden===v)$("admJump").hidden=!v;},400);
