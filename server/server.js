@@ -4,10 +4,60 @@
 "use strict";
 const http = require("http");
 const crypto = require("crypto");
+const https = require("https");
 
 const PORT = process.env.PORT || 8080;
 const ORIGINS = (process.env.ALLOWED_ORIGINS || "").split(",").map(s => s.trim().replace(/\/$/, "")).filter(Boolean);
 const MAX_PLAYERS = 8, MAX_FRAME = 32768, MAX_CONN = 400, MAX_CONN_PER_IP = 8;
+/* Fondatore (admin): si riconosce dal token di accesso Firebase, controllato con le chiavi pubbliche di Google.
+   Servono le variabili FIREBASE_PROJECT_ID (e, se vuoi cambiarla, ADMIN_EMAIL). Senza FIREBASE_PROJECT_ID l'admin è spento. */
+const PROJECT = process.env.FIREBASE_PROJECT_ID || "";
+const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || "caielliandrea@gmail.com").toLowerCase();
+const CERTS_URL = "https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com";
+let certCache = { exp: 0, certs: {} };
+function getCerts(cb) {
+  if (Date.now() < certCache.exp) return cb(null, certCache.certs);
+  if (process.env.TEST_CERTS_FILE) { try { return cb(null, JSON.parse(require("fs").readFileSync(process.env.TEST_CERTS_FILE, "utf8"))); } catch (e) { return cb(e); } }   // solo per i test
+  const req = https.get(CERTS_URL, res => {
+    let d = ""; res.on("data", x => { d += x; if (d.length > 100000) req.destroy(); });
+    res.on("end", () => {
+      try {
+        const certs = JSON.parse(d), m = /max-age=(\d+)/.exec(String(res.headers["cache-control"] || ""));
+        certCache = { exp: Date.now() + Math.max(60, m ? +m[1] : 3600) * 1000, certs }; cb(null, certs);
+      } catch (e) { cb(e); }
+    });
+  });
+  req.on("error", cb); req.setTimeout(8000, () => req.destroy());
+}
+const b64u = s => Buffer.from(s.replace(/-/g, "+").replace(/_/g, "/"), "base64");
+function checkToken(tok, certs, project, now, info) {
+  const no = w => { if (info) info.why = w; return null; };            // ritorna {email, uid} oppure null
+  try {
+    const parts = String(tok).split("."); if (parts.length !== 3) return no("sig");
+    const head = JSON.parse(b64u(parts[0]).toString()), pay = JSON.parse(b64u(parts[1]).toString());
+    if (head.alg !== "RS256" || !certs[head.kid]) return no("sig");
+    const ok = crypto.createVerify("RSA-SHA256").update(parts[0] + "." + parts[1]).verify(certs[head.kid], b64u(parts[2]));
+    if (!ok) return no("sig");
+    const t = Math.floor((now || Date.now()) / 1000);
+    if (pay.aud !== project || pay.iss !== "https://securetoken.google.com/" + project) { if (info) { info.got = pay.aud; info.want = project; } return no("aud"); }
+    if (!(pay.exp > t) || !(pay.iat <= t + 120) || !pay.sub) return no("exp");
+    if (pay.email_verified !== true || typeof pay.email !== "string") return no("unverified");
+    return { email: pay.email.toLowerCase(), uid: pay.sub };
+  } catch (e) { return no("sig"); }
+}
+function authAdmin(c, tok) {
+  if (!PROJECT) return send(c, { t: "adm", ok: false, m: "no-project" });
+  getCerts((err, certs) => {
+    if (err || c.dead) return send(c, { t: "adm", ok: false, m: "certs" });
+    const inf = {};
+    const u = checkToken(tok, certs, PROJECT, undefined, inf);
+    c.admin = !!(u && u.email === ADMIN_EMAIL);
+    if (c.admin) c.p.fd = 1; else delete c.p.fd;
+    if (c.room && !c.spy) broadcast(c.room, { t: "pr", peer: c.id, p: { fd: c.admin ? 1 : null } }, c);
+    send(c, { t: "adm", ok: c.admin, m: c.admin ? undefined : (u ? "email" : inf.why), got: u ? u.email : inf.got, want: inf.want });
+  });
+}
+
 const GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 
 const rooms = new Map();   // codice -> {code, quick, lvl, members:Set, busyUntil}
@@ -97,19 +147,29 @@ setInterval(() => {                      // chi non risponde ai ping viene tolto
 /* ---------- stanze ---------- */
 const CODE_RE = /^[a-z0-9]{3,8}$/;
 function randCode(n) { const a = "bcdfghklmnprstvz", r = crypto.randomBytes(n); let s = ""; for (let i = 0; i < n; i++) s += a[r[i] % a.length]; return s; }
-function broadcast(room, obj, except) { const buf = frame(1, Buffer.from(JSON.stringify(obj))); for (const m of room.members) if (m !== except) sendRaw(m, buf); }
+function broadcast(room, obj, except) { const buf = frame(1, Buffer.from(JSON.stringify(obj))); for (const m of room.members) if (m !== except) sendRaw(m, buf); if (room.spies) for (const m of room.spies) if (m !== except) sendRaw(m, buf); }
 function leave(c) {
   const room = c.room; if (!room) return;
-  c.room = null; room.members.delete(c); c.p = {};
-  if (!room.members.size) rooms.delete(room.code);
+  c.room = null; c.p = c.admin ? { fd: 1 } : {};
+  if (c.spy) { c.spy = false; if (room.spies) room.spies.delete(c); if (!room.members.size && !(room.spies && room.spies.size)) rooms.delete(room.code); return; }
+  room.members.delete(c);
+  if (!room.members.size && !(room.spies && room.spies.size)) rooms.delete(room.code);
   else broadcast(room, { t: "out", peer: c.id });
 }
 function enter(c, room) {
   leave(c);
-  c.room = room; c.p = {}; room.members.add(c);
+  c.room = room; c.p = c.admin ? { fd: 1 } : {}; room.members.add(c);
   const others = [...room.members].filter(m => m !== c).map(m => ({ peer: m.id, p: m.p }));
   send(c, { t: "joined", code: room.code, quick: room.quick, peer: c.id, rd: room.rd });
   send(c, { t: "snap", peers: others });
+  if (c.admin) broadcast(room, { t: "pr", peer: c.id, p: { fd: 1 } }, c);
+}
+function watch(c, room) {                       // l'admin guarda senza comparire
+  leave(c);
+  c.room = room; c.spy = true; c.p = {};
+  (room.spies || (room.spies = new Set())).add(c);
+  send(c, { t: "joined", code: room.code, quick: room.quick, peer: c.id, rd: room.rd, spy: true });
+  send(c, { t: "snap", peers: [...room.members].map(m => ({ peer: m.id, p: m.p })) });
 }
 
 const NUM = v => typeof v === "number" && isFinite(v);
@@ -137,14 +197,14 @@ function onText(c, text) {
     case "ping": send(c, { t: "pong" }); break;
     case "join": {
       const code = String(m.code || "").toLowerCase();
-      if (!CODE_RE.test(code) || /^q\d/.test(code)) return send(c, { t: "err", m: "code" });
+      if (!CODE_RE.test(code) || (/^q\d/.test(code) && !c.admin)) return send(c, { t: "err", m: "code" });
       let room = rooms.get(code);
       if (!room) { room = { code, quick: false, lvl: 0, members: new Set(), busyUntil: 0, rd: 0 }; rooms.set(code, room); }
-      if (room.members.size >= MAX_PLAYERS && !room.members.has(c)) return send(c, { t: "err", m: "full" });
+      if (room.members.size >= MAX_PLAYERS && !room.members.has(c) && !c.admin) return send(c, { t: "err", m: "full" });
       enter(c, room); break;
     }
     case "quick": {
-      const lvl = [1, 2, 3].includes(m.lvl) ? m.lvl : 2;
+      const lvl = 0;   // una sola coda per tutti: mappa e difficoltà le sceglie a caso chi avvia
       let best = null;
       for (const r of rooms.values()) {
         if (!r.quick || r.lvl !== lvl || r.members.size >= MAX_PLAYERS || now < r.busyUntil) continue;
@@ -154,7 +214,7 @@ function onText(c, text) {
       enter(c, best); break;
     }
     case "pr": {
-      const room = c.room; if (!room) return;
+      const room = c.room; if (!room || c.spy) return;
       const p = cleanPresence(m.p); if (!Object.keys(p).length) return;
       for (const k in p) { if (p[k] === null) delete c.p[k]; else c.p[k] = p[k]; }
       if (p.rd !== undefined && p.rd > room.rd) { room.rd = p.rd; room.busyUntil = now + 150000; }   // nuova gara: la stanza non accetta nuovi giocatori veloci
@@ -162,8 +222,28 @@ function onText(c, text) {
       break;
     }
     case "leave": leave(c); break;
+    case "auth": if (typeof m.token === "string" && m.token.length < 4000) authAdmin(c, m.token); break;
+    case "adm_list": {
+      if (!c.admin) return send(c, { t: "err", m: "admin" });
+      const list = [...rooms.values()].map(r => ({
+        code: r.code, quick: r.quick, lvl: r.lvl, rd: r.rd, spies: r.spies ? r.spies.size : 0,
+        players: [...r.members].map(x => ({ id: x.id, nm: x.p.nm || "?", st: x.p.st || "", x: x.p.x == null ? null : Math.round(x.p.x), f: x.p.f == null ? null : x.p.f, mp: x.p.mp, lv: x.p.lv, fd: x.p.fd ? 1 : 0 }))
+      }));
+      send(c, { t: "adm_rooms", rooms: list, players: conns }); break;
+    }
+    case "adm_watch": {
+      if (!c.admin) return send(c, { t: "err", m: "admin" });
+      const room = rooms.get(String(m.code || "").toLowerCase());
+      if (!room) return send(c, { t: "err", m: "noroom" });
+      watch(c, room); break;
+    }
+    case "adm_kick": {
+      if (!c.admin) return send(c, { t: "err", m: "admin" });
+      for (const x of all) if (x.id === m.peer && !x.admin) { send(x, { t: "kicked" }); leave(x); }
+      break;
+    }
   }
 }
 
 server.listen(PORT, () => console.log("Stickyman2 server su porta " + PORT));
-module.exports = { server };
+module.exports = { server, checkToken };
