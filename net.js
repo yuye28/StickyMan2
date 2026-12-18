@@ -4,10 +4,14 @@
   var base=String(window.YUYE_SERVER||"").replace(/\/+$/,"");
   if(!base){window.YuyeNet=null;return;}
   var wsUrl=base.replace(/^http/i,"ws");
-  var ws=null, openP=null, hb=null, cur=null, retry=0, retryT=null, statusCb=null;
+  var ws=null, openP=null, hb=null, cur=null, retry=0, retryT=null, statusCb=null, tokenFn=null, isAdm=false, listW=null, kickCb=null;
 
   function send(o){ if(ws&&ws.readyState===1){try{ws.send(JSON.stringify(o));}catch(e){}} }
   function status(t){ if(statusCb){try{statusCb(t);}catch(e){}} }
+  function sendAuth(){
+    if(!tokenFn) return;
+    try{ Promise.resolve(tokenFn()).then(function(t){ if(t) send({t:"auth",token:t}); }).catch(function(){}); }catch(e){}
+  }
   function wake(){ try{fetch(base+"/health",{mode:"no-cors",cache:"no-store"}).catch(function(){});}catch(e){} }
 
   function open(){
@@ -17,10 +21,10 @@
       var w, done=false, to=setTimeout(function(){ if(!done){done=true;try{w.close();}catch(e){} openP=null; rej(new Error("timeout")); } },75000);
       try{ w=new WebSocket(wsUrl); }catch(e){ clearTimeout(to); openP=null; return rej(e); }
       w.onopen=function(){ if(done){try{w.close();}catch(e){} return;} done=true; clearTimeout(to); ws=w; openP=null; retry=0;
-        clearInterval(hb); hb=setInterval(function(){send({t:"ping"});},20000); res(); };
+        clearInterval(hb); hb=setInterval(function(){send({t:"ping"});},20000); sendAuth(); res(); };
       w.onmessage=onMsg;
       w.onclose=w.onerror=function(){
-        if(ws===w||!done){ if(ws===w){ws=null;} clearInterval(hb); openP=null; if(!done){done=true;clearTimeout(to);rej(new Error("closed"));}
+        if(ws===w||!done){ if(ws===w){ws=null;isAdm=false;} clearInterval(hb); openP=null; if(!done){done=true;clearTimeout(to);rej(new Error("closed"));}
           if(cur){cur.up=false;cur.fire();scheduleRetry();} }
       };
     });
@@ -43,7 +47,8 @@
     setTimeout(function(){ r.pend=false; r.hs.slice().forEach(function(h){try{h();}catch(e){}}); },0);
   };
   Room.prototype.sendJoin=function(){
-    if(this.kind==="quick"&&!this.code) send({t:"quick",lvl:this.arg});
+    if(this.kind==="watch") send({t:"adm_watch",code:this.code||this.arg});
+    else if(this.kind==="quick"&&!this.code) send({t:"quick",lvl:this.arg});
     else send({t:"join",code:this.code||this.arg});
   };
   Room.prototype.rejoin=function(){ this.others={}; this.up=false; this.sendJoin(); };
@@ -63,6 +68,9 @@
 
   function onMsg(ev){
     var m; try{m=JSON.parse(ev.data);}catch(e){return;}
+    if(m.t==="adm"){ isAdm=!!m.ok; if(!isAdm&&m.m&&window.console)console.log("admin:",m.m); return; }
+    if(m.t==="adm_rooms"){ if(listW){var lw=listW;listW=null;lw(m);} return; }
+    if(m.t==="kicked"){ var kr=cur; cur=null; if(kr)kr.hs=[]; if(kickCb){try{kickCb();}catch(e){}} return; }
     var r=cur; if(!r) return;
     if(m.t==="joined"){
       var first=!r.code; r.code=m.code; r.quick=!!m.quick; r.id=m.peer; r.up=true;
@@ -95,6 +103,26 @@
     enabled:true,
     wake:wake,
     join:function(code,cb){return enter("join",code,cb);},
-    quick:function(lvl,cb){return enter("quick",lvl,cb);}
+    quick:function(lvl,cb){return enter("quick",lvl,cb);},
+    watch:function(code,cb){return enter("watch",code,cb);},
+    setToken:function(fn){ tokenFn=fn; if(ws&&ws.readyState===1) sendAuth(); },
+    isAdmin:function(){ return isAdm; },
+    onKick:function(fn){ kickCb=fn; },
+    kick:function(peer){ send({t:"adm_kick",peer:peer}); },
+    list:function(){
+      return open().then(function(){ return new Promise(function(res,rej){
+        var done=false, tries=0;
+        listW=function(m){done=true;res(m);};
+        function go(){
+          if(done) return;
+          if(isAdm){ send({t:"adm_list"}); return; }
+          if(++tries>40){ listW=null; rej(new Error("noadmin")); return; }
+          if(tries%8===1) sendAuth();
+          setTimeout(go,250);
+        }
+        go();
+        setTimeout(function(){ if(!done){listW=null;rej(new Error("timeout"));} },14000);
+      }); });
+    }
   };
 })();

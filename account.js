@@ -15,15 +15,34 @@
       .then(function(){
         firebase.initializeApp(cfg);
         A.auth=firebase.auth(); A.db=firebase.firestore(); A.ready=true;
-        A.auth.onAuthStateChanged(function(u){A.user=u;fire(u);});
+        try{ if(navigator.storage&&navigator.storage.persist) navigator.storage.persist(); }catch(e){}
+        var first=true;
+        A.auth.onAuthStateChanged(function(u){
+          var wasRem=false; try{wasRem=localStorage.getItem("yuye-rem")==="1";}catch(e){}
+          A.lost=first&&!u&&wasRem;                 // era ricordato ma il browser ha perso la sessione
+          first=false; A.user=u; fire(u);
+          if(u&&!u.emailVerified) A.refresh().catch(function(){});   // email confermata da poco: aggiorna lo stato
+        });
       })
       .catch(function(e){A.error=e;fire(null,e);});
   };
   // rem=false: l'accesso dura solo finché la scheda resta aperta; altrimenti resta salvato su questo dispositivo
-  function persist(rem){var P=firebase.auth.Auth.Persistence;return A.auth.setPersistence(rem===false?P.SESSION:P.LOCAL).catch(function(){});}
+  function persist(rem){
+    try{localStorage.setItem("yuye-rem",rem===false?"0":"1");}catch(e){}
+    var P=firebase.auth.Auth.Persistence;return A.auth.setPersistence(rem===false?P.SESSION:P.LOCAL).catch(function(){});}
   A.signUp=function(e,p,rem){return A.init().then(function(){return persist(rem);}).then(function(){return A.auth.createUserWithEmailAndPassword(e,p);});};
   A.signIn=function(e,p,rem){return A.init().then(function(){return persist(rem);}).then(function(){return A.auth.signInWithEmailAndPassword(e,p);});};
-  A.signOut=function(){return A.auth.signOut();};
+  A.signOut=function(){try{localStorage.removeItem("yuye-rem");}catch(e){} return A.auth.signOut();};
+  A.token=function(){var u=A.auth&&A.auth.currentUser; return u?u.getIdToken():Promise.resolve(null);};
+  var NS="usernames";
+  A.nameOwner=function(n){return A.db.collection(NS).doc(String(n).toLowerCase()).get().then(function(d){return d.exists?String(d.data().uid):null;});};
+  // salva il profilo e, se serve, prenota il nome utente nello stesso momento (tutto o niente)
+  A.saveNick=function(uid,data,name,claim){
+    var ts=firebase.firestore.FieldValue.serverTimestamp(), b=A.db.batch();
+    b.set(A.db.collection("players").doc(uid),Object.assign({},data,{updated:ts}),{merge:true});
+    if(claim) b.set(A.db.collection(NS).doc(String(name).toLowerCase()),{uid:uid});
+    return b.commit();
+  };
   A.sendVerify=function(u){return (u||A.user).sendEmailVerification();};
   A.refresh=function(){
     var u=A.auth.currentUser; if(!u) return Promise.resolve();

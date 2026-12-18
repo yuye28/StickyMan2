@@ -31,7 +31,26 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function prices() {
       return {'classic':0, 'ninja':100, 'robot':150, 'alien':150, 'flame':250, 'gold':400,
-              'santa':120, 'elf':120, 'snowman':160, 'reindeer':180, 'ginger':140};
+              'santa':120, 'elf':120, 'snowman':160, 'reindeer':180, 'ginger':140, 'capblu':60,
+              'capverde':60, 'cilindro':90, 'diavoletto':110, 'punk':100, 'angelo':130,
+              'astronauta':160, 'festa':70, 'gattino':90, 'coniglietto':90, 'mago':170,
+              'pirata':140, 'cuoco':90, 'cowboy':120, 'vichingo':150, 'fiorellino':80,
+              'elica':80, 'dj':110, 'cool':100, 'bandana':70, 'lana':70, 'afro':110,
+              'supereroe':130, 'marziano':120, 'principessa':130, 'incappucciato':100,
+              'germoglio':70, 'fiocco':60, 'professore':100, 'baffone':80, 'stellina':110,
+              'ghiaccio':120, 'magma':150, 'zombie':120, 'fantasma':140, 'vampiro':140,
+              'samurai':170, 'faraone':160, 'scimmietta':100, 'orsetto':110, 'panda':130,
+              'volpe':110, 'unicorno':160, 'draghetto':170, 'neon':150, 'pompiere':120,
+              'poliziotto':110, 'dottore':110, 'sportivo':90, 'hippie':100};
+    }
+    match /usernames/{name} {
+      allow get: if request.auth != null && request.auth.token.email_verified == true;
+      allow create: if request.auth != null && request.auth.token.email_verified == true
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == request.auth.uid
+        && name.matches('^[a-z0-9_.-]{3,14}$')
+        && getAfter(/databases/$(database)/documents/players/$(request.auth.uid)).data.nick.lower() == name;
+      allow update, delete: if false;
     }
     match /players/{uid} {
       function ok()      { return request.auth != null && request.auth.uid == uid
@@ -42,11 +61,29 @@ service cloud.firestore {
       function only(keys) {
         return n().diff(o()).affectedKeys().hasOnly(keys.concat(['op','rev','updated']));
       }
+      function isAdmin() { return request.auth.token.email == 'caielliandrea@gmail.com'; }
+      function nc(d)     { return ('nickChanges' in d) ? d.nickChanges : 0; }
+      function nameOk(s) { return s is string && s.matches('^[A-Za-z0-9_.-]{3,14}$'); }
+      function claimedNew() {
+        return existsAfter(/databases/$(database)/documents/usernames/$(n().nick.lower()))
+          && getAfter(/databases/$(database)/documents/usernames/$(n().nick.lower())).data.uid == uid;
+      }
+      function claimedOld() {
+        return 'nick' in o() && o().nick is string
+          && exists(/databases/$(database)/documents/usernames/$(o().nick.lower()))
+          && get(/databases/$(database)/documents/usernames/$(o().nick.lower())).data.uid == uid;
+      }
+      function sameNick() { return 'nick' in o() && n().nick == o().nick && nc(n()) == nc(o()); }
+      function nickPolicy() {
+        return sameNick()
+          || (nameOk(n().nick) && claimedNew()
+              && (claimedOld() ? (nc(o()) == 0 && nc(n()) == 1) : nc(n()) == nc(o())));
+      }
       function validInit() {
         return n().op == 'init' && n().pts is int && n().pts >= 0 && n().pts <= 400
           && n().owned == ['classic'] && n().eq == 'classic' && n().best == 0
           && n().keys().hasOnly(['op','pts','owned','eq','best','nick','rev','updated'])
-          && (!('nick' in n()) || (n().nick is string && n().nick.size() <= 14));
+          && (!('nick' in n()) || (nameOk(n().nick) && claimedNew()));
       }
       function validWin() {
         return only(['pts','best']) && n().op == 'win' && n().pts is int
@@ -64,20 +101,27 @@ service cloud.firestore {
           && n().eq == n().bought;
       }
       function validProfile() {
-        return only(['nick','bio','avatar']) && n().op == 'profile'
-          && n().nick is string && n().nick.size() >= 3 && n().nick.size() <= 14
+        return only(['nick','bio','avatar','nickChanges']) && n().op == 'profile'
+          && nickPolicy()
           && (!('bio' in n()) || (n().bio is string && n().bio.size() <= 120))
           && (!('avatar' in n()) || (n().avatar is string && n().avatar.size() <= 12000
               && (n().avatar == '' || n().avatar.matches('data:image/jpeg;base64,.*'))));
       }
       function validEquip() { return only(['eq']) && n().op == 'equip' && n().eq in o().owned; }
-      function validNick()  { return only(['nick']) && n().op == 'nick'
-                                     && n().nick is string && n().nick.size() <= 14; }
+      function validClaim() {
+        return only(['nick']) && n().op == 'claim' && 'nick' in o() && n().nick == o().nick && claimedNew();
+      }
+      function validAdmin() {
+        return isAdmin() && only(['pts','owned','eq','best']) && n().op == 'admin'
+          && n().pts is int && n().pts >= 0 && n().pts <= 1000000
+          && n().owned is list && n().owned.hasAll(o().owned) && n().eq in n().owned
+          && n().best is int && n().best >= 0;
+      }
 
       allow read:   if ok();
       allow create: if ok() && stamped() && validInit();
       allow update: if ok() && stamped()
-                    && (validWin() || validBuy() || validEquip() || validNick() || validProfile());
+                    && (validWin() || validBuy() || validEquip() || validProfile() || validClaim() || validAdmin());
     }
   }
 }
@@ -85,6 +129,8 @@ service cloud.firestore {
 
 Con queste regole il server accetta solo mosse possibili nel gioco: una vittoria (al massimo +90 punti e non più di una
 ogni 10 secondi), un acquisto al prezzo esatto, il cambio di skin tra quelle possedute, il cambio nome, il salvataggio del profilo (nome, bio, foto piccola).
+I nomi utente sono unici (si prenotano nella raccolta `usernames`) e ognuno si può cambiare una sola volta: il vecchio nome resta occupato.
+L'unico account che può assegnarsi punti e skin a piacere è quello del fondatore (`caielliandrea@gmail.com`, con email confermata).
 Se qualcuno cambia i punti dalla console del browser, il salvataggio viene rifiutato dal server e il gioco ripristina i
 dati veri dell'account. Il record (`best`) può solo migliorare e non scende sotto 5 secondi.
 
@@ -127,6 +173,21 @@ Nota sul piano gratuito: dopo 15 minuti senza giocatori Render mette il server a
 può richiedere fino a un minuto: il gioco lo sveglia appena apri la pagina e mostra un messaggio mentre aspetta.
 Per tenerlo sempre pronto serve un piano a pagamento.
 
+## 4. Fondatore (admin)
+
+L'account `caielliandrea@gmail.com` (con email confermata) ha in più:
+- la skin **Fondatore** (non si può comprare) e la stella ★ accanto al nome in gara;
+- il **Pannello fondatore** nel menu: elenco delle partite in corso, **Guarda** (entri invisibile come spettatore, tocca lo schermo per cambiare giocatore),
+  **Entra** (entri nella stanza anche se è piena), **Espelli** un giocatore, **+1000 punti**, **Sblocca tutte le skin**, **Invincibile**, **Super velocità** e il tasto **Avanti** in gara.
+  Con gli strumenti attivi la gara non dà punti né record.
+
+Il server delle stanze controlla davvero chi sei: il gioco gli manda il token di accesso Firebase e il server lo verifica con le chiavi pubbliche di Google
+(un altro utente non può usare i comandi admin, nemmeno modificando il gioco nel browser). Perché funzioni, su Render aggiungi nel servizio **Environment**:
+- `FIREBASE_PROJECT_ID` = il tuo `projectId` di Firebase (lo stesso di `config.js`).
+- (facoltativa) `ADMIN_EMAIL` per cambiare l'indirizzo del fondatore. In quel caso cambia lo stesso indirizzo nelle regole Firestore (funzione `isAdmin`) e in `index.html` (`ADMIN_EMAIL`).
+
+Dopo aver cambiato le regole Firestore e caricato i file, entra con l'account fondatore: la skin si sblocca da sola.
+
 ## Limiti da conoscere
 
 - **Barare:** modificare i punti dalla console non funziona più sull'account, perché le regole sopra controllano ogni
@@ -138,5 +199,4 @@ Per tenerlo sempre pronto serve un piano a pagamento.
 - **Online:** lo stato delle gare passa dal server delle stanze senza controlli: un giocatore esperto potrebbe teletrasportarsi nella
   propria gara. I punti però restano protetti dalle regole di Firestore (massimo 90 per vittoria, una ogni 10 secondi).
 - **Bonus di benvenuto:** i 100 punti si ricevono una volta per account. Chi crea tanti account con email diverse può ripetere il bonus.
-- I nomi utente non sono unici.
 - Per aggiungerlo alla Home del telefono: apri il link nel browser e scegli "Aggiungi a Home".
