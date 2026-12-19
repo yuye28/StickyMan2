@@ -456,8 +456,11 @@ function buildTrack(mi,lv){
       if(d){for(const key of ["y0","y1","cy"]) if(o[key]!==undefined) o[key]+=d;}
       if(top) o.y0-=26; if(bot) o.y1+=26;
     }
-    const lw=out[out.length-1].w;
-    x+=(340+r()*200)*L.gap+(lw>80?lw-60:0);
+    const lw=out[out.length-1].w, nxs=x+(340+r()*200)*L.gap+(lw>80?lw-60:0);
+    if(kind!=="z"&&kind!=="a"&&x>1500&&x<FINISH-900&&nxs-(x+lw)>230&&r()<.55&&!ZONES.some(z=>nxs>z.x0-300&&x<z.x1+300)){
+      const ax=Math.round((x+lw+nxs)/2); out.push({k:"a",x:ax-16,w:32,cx:ax,cy:250+r()*110+SL(ax),r:16,sh:1});
+    }
+    x=nxs;
   }
   out.sort((a,b)=>a.x-b.x); OBS=out; MAP=m; OBSW=Math.max(...out.map(o=>o.w));
   LAVA_G=ctx.createLinearGradient(0,FLOOR-230,0,FLOOR+330);LAVA_G.addColorStop(0,m.lava[0]);LAVA_G.addColorStop(1,m.lava[1]);
@@ -1047,19 +1050,22 @@ function anchorY(ax){
   for(let i=lb(ax-OBSW-2);i<OBS.length;i++){const o=OBS[i]; if(o.x>ax+2) break; if(o.k==="a"&&Math.abs(o.cx-ax)<1) return o.cy;}
   return cl(ax);
 }
-function nextAnchor(p){
+function nextAnchor(p,lo,hi){
+  lo=lo||25;hi=hi||600;
   for(let i=lb(p.x-OBSW);i<OBS.length;i++){
-    const o=OBS[i]; if(o.x>p.x+600) break;
-    if(o.k==="a"&&o.cx>p.x+25&&p.y-o.cy>30&&Math.hypot(o.cx-p.x,p.y-o.cy)<580) return o;
+    const o=OBS[i]; if(o.x>p.x+hi+40) break;
+    if(o.k==="a"&&o.cx>p.x+lo&&o.cx<p.x+hi&&p.y-o.cy>30&&Math.hypot(o.cx-p.x,p.y-o.cy)<580) return o;
   }
   return null;
 }
 function tryAttach(p){
   if(ZONES.length&&(lift(p.x)>40||lift(p.x+300)>40||lift(p.x+500)>40)){
     const a=nextAnchor(p);
-    if(a){p.att={x:a.cx,y:a.cy,len:Math.hypot(a.cx-p.x,p.y-a.cy)};p.attT=0;return true;}
+    if(a){p.att={x:a.cx,y:a.cy,len:Math.hypot(a.cx-p.x,p.y-a.cy),an:1};p.attT=0;return true;}
     if(lift(p.x)>40) return false;
   }
+  {const a=nextAnchor(p,90,430);   // perni a mezz'aria anche dove il soffitto c'è
+   if(a&&p.y-a.cy>45){p.att={x:a.cx,y:a.cy,len:Math.hypot(a.cx-p.x,p.y-a.cy),an:1};p.attT=0;return true;}}
   const dy0=p.y-cl(p.x); if(dy0<40||dy0>580) return false;
   if(MAP.vine){                                   // nella giungla ti aggrappi alla prossima liana
     let k=Math.floor((p.x+50)/ANCH), ax=anchorX(k); while(ax<p.x+50){k++;ax=anchorX(k);}
@@ -1121,10 +1127,14 @@ function step(p,dt,want,t){
     const fast=Math.hypot(p.vx,p.vy)>700;
     p.att=null;p.spin=-(fast?17:14);p.fa=0;p.sfx.push({e:"rel"});
   }
-  if(p.att){p.attT+=dt; if(want&&p.attT>.35&&p.att.len>REEL_MIN) p.att.len=Math.max(REEL_MIN,p.att.len-REEL*dt);}
+  if(p.att){p.attT+=dt; if(want&&p.attT>.35&&p.att.len>REEL_MIN) p.att.len=Math.max(REEL_MIN,p.att.len-(p.att.an?REEL*1.8:REEL)*dt);}
   if(p.inv>0) p.inv-=dt;
   p.vy+=G*dt;
   if(p.att) p.vx+=70*dt; else if(p.vx<130) p.vx+=300*dt;
+  if(p.att&&p.att.an&&want){ // i perni danno una spinta: ti fanno girare sempre più veloce
+    const sv=Math.hypot(p.vx,p.vy);
+    if(sv>20&&sv<820){const k=(1300*dt)/sv;p.vx+=p.vx*k;p.vy+=p.vy*k;} else if(sv<=20) p.vx+=300*dt;
+  }
   p.x+=p.vx*dt; p.y+=p.vy*dt;
   if(p.att){
     const ax=p.att.x, ay=p.att.y, dx=p.x-ax, dy=p.y-ay, d=Math.hypot(dx,dy);
@@ -2425,7 +2435,7 @@ function profRender(){
 }
 const WELCOME=100, NAME_RE=/^[A-Za-z0-9_.-]{3,14}$/, ADMIN_EMAIL="caielliandrea@gmail.com";
 let cloudNC=0, cloudClaimed=false, nameConfirm="", cloudHasFounder=false, rulesNew=true, xpOK;
-const BUILD="2026-12-19.2";
+const BUILD="2026-12-19.3";
 function applyCloud(c){
   SAVE.bio=String(c.bio||"").slice(0,120); SAVE.av=(typeof c.avatar==="string"&&c.avatar.startsWith("data:image/"))?c.avatar:"";
   SAVE.pts=c.pts|0; SAVE.owned=(Array.isArray(c.owned)?c.owned:[]).filter(id=>SK[id]); if(!SAVE.owned.includes("classic"))SAVE.owned.push("classic");
