@@ -47,6 +47,15 @@ li.pl .dot{width:14px;height:14px;border-radius:50%;border:2px solid var(--ink);
 li.pl .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 li.pl .tm{font-variant-numeric:tabular-nums;color:var(--ink2)}
 li.pl.me{border-color:var(--ink)}
+.mini{padding:6px 12px;font-size:.85rem;flex:none}
+.sech{font-family:var(--font-display);font-weight:400;font-size:1.05rem;margin:16px 0 0;color:var(--accent)}
+label.chk{display:flex;gap:10px;align-items:center;text-transform:none;letter-spacing:0;font-size:.9rem;cursor:pointer}
+label.chk input{width:20px;height:20px;flex:none}
+input[type=range]{width:100%;accent-color:var(--accent)}
+html.rot body{position:fixed;top:0;left:100vw;width:100vh;height:100vw;transform-origin:0 0;transform:rotate(90deg)}
+.shoptools{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.shoptools input{grid-column:1/-1}
+.shoptools select{padding:8px 10px}
 .tb{padding:6px 10px;font-size:.8rem;box-shadow:0 3px 0 var(--ink);display:flex;align-items:center;gap:6px}
 #topR{position:absolute;top:8px;right:max(10px,env(safe-area-inset-right,0px));z-index:5;display:flex;gap:8px;align-items:center}
 #menuBtn:not([hidden])+#accChip{display:none}
@@ -56,6 +65,11 @@ li.pl .av{width:28px;height:28px}
 .hint{font-size:.85rem;color:var(--ink2)}
 textarea{resize:none;font:inherit}
 .adh{margin:16px 0 6px;font-size:1rem}
+.chip{display:inline-block;font-size:.65rem;font-weight:800;padding:1px 7px;border-radius:99px;background:var(--good);color:#fff;margin-left:6px;letter-spacing:.04em}
+.chip.red{background:var(--accent)}
+.admr .row button{padding:6px 8px;font-size:.78rem;flex:1 1 auto}
+#amsg{position:fixed;left:50%;top:max(14px,env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:60;max-width:min(92vw,520px);background:#fff;color:var(--ink);border:3px solid var(--accent);border-radius:16px;padding:12px 18px;box-shadow:0 14px 40px rgba(10,5,50,.6);font-weight:800;text-align:center}
+#amsg small{display:block;font-size:.65rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);margin-bottom:4px}
 .admlist{display:flex;flex-direction:column;gap:8px;max-height:34vh;overflow:auto}
 .admr{background:rgba(255,255,255,.08);border-radius:12px;padding:8px 10px;font-size:.85rem}
 .admr b{font-size:.95rem}.admr .row{margin-top:6px;gap:6px}.admr button{padding:6px 10px;font-size:.8rem;min-height:0}
@@ -208,7 +222,7 @@ li.pl.me{background:linear-gradient(90deg,#fff3c4,#fff);border-color:#e0a000}
     </div>
     <div class="msg" id="onMsg">Connessione online in corso...</div>
     <hr>
-    <div class="row"><button id="openShop">Negozio skin</button><button id="gfxBtn">Grafica: automatica</button></div>
+    <div class="row"><button id="openShop">Negozio skin</button><button id="openSet">Impostazioni</button></div>
     <p class="hint" id="accInfo" style="margin:8px 0 0"></p>
     <div class="row" id="admRow" hidden><button id="openAdmin">Pannello fondatore</button></div>
     <p class="hint" style="margin:6px 0 0;font-size:.72rem;opacity:.7" id="verTxt"></p>
@@ -264,16 +278,43 @@ li.pl.me{background:linear-gradient(90deg,#fff3c4,#fff);border-color:#e0a000}
   </div>
 </div>
 
+<div class="ov" id="settings" hidden>
+  <div class="card">
+    <div class="shophead"><h2 style="margin:0">Impostazioni</h2><button id="setBack2" class="mini">Indietro</button></div>
+    <h3 class="sech">Video</h3>
+    <label>Grafica</label>
+    <div class="row"><button id="gfxBtn">Grafica: automatica</button></div>
+    <label for="setZoom">Visuale: <span id="setZoomV">100%</span> (più basso = vedi più lontano)</label>
+    <input type="range" id="setZoom" min="65" max="115" step="5" value="100">
+    <label class="chk"><input type="checkbox" id="setRot"> Ruota lo schermo in orizzontale (se tieni il telefono in verticale)</label>
+    <label class="chk"><input type="checkbox" id="setShake"> Tremolio dello schermo</label>
+    <h3 class="sech">Audio</h3>
+    <label class="chk"><input type="checkbox" id="setSnd"> Audio attivo</label>
+    <label for="setSfx">Volume effetti: <span id="setSfxV">100%</span></label>
+    <input type="range" id="setSfx" min="0" max="100" step="5" value="100">
+    <label for="setMus">Volume musica: <span id="setMusV">100%</span></label>
+    <input type="range" id="setMus" min="0" max="100" step="5" value="100">
+    <div class="row" style="margin-top:14px"><button id="setReset">Ripristina</button><button class="primary" id="setBack">Fatto</button></div>
+  </div>
+</div>
+
 <div class="ov" id="shop" hidden>
   <div class="card wide">
-    <div class="shophead"><h2 style="margin:0">Negozio skin</h2><div class="pts"><span id="shopPts">0</span> punti</div></div>
+    <div class="shophead"><button id="shopBack2" class="mini">Indietro</button><h2 style="margin:0">Negozio skin</h2><div class="pts"><span id="shopPts">0</span> punti</div></div>
     <p class="hint">Vinci gare per guadagnare punti. Più è alta la difficoltà, più punti ricevi.</p>
     <p class="msg" id="shopMsg"></p>
+    <div class="shoptools">
+      <input type="text" id="shopQ" placeholder="Cerca per nome..." autocomplete="off" maxlength="20">
+      <select id="shopSort" aria-label="Ordina"><option value="def">Ordine: normale</option><option value="pa">Prezzo crescente</option><option value="pd">Prezzo decrescente</option><option value="na">Nome A-Z</option><option value="nd">Nome Z-A</option></select>
+      <select id="shopF" aria-label="Filtra"><option value="all">Mostra: tutte</option><option value="buy">Da comprare</option><option value="can">Che posso comprare</option><option value="own">Possedute</option><option value="xmas">Natale</option></select>
+    </div>
+    <p class="hint" id="shopCnt" style="margin:0"></p>
     <div class="grid" id="shopGrid"></div>
     <div class="row"><button id="shopBack">Indietro</button></div>
   </div>
 </div>
 
+<div id="amsg" hidden><small>Messaggio del fondatore</small><span id="amsgT"></span></div>
 <div class="ov" id="admin" hidden>
   <div class="card">
     <h2>Pannello fondatore</h2>
@@ -282,6 +323,11 @@ li.pl.me{background:linear-gradient(90deg,#fff3c4,#fff);border-color:#e0a000}
     <h3 class="adh">Partite in corso <span id="admCount"></span></h3>
     <div id="admRooms" class="admlist"></div>
     <div class="row" style="margin-top:8px"><button id="admRefresh">Aggiorna</button></div>
+    <h3 class="adh">Giocatori <span id="admPCount"></span></h3>
+    <input type="text" id="admPQ" placeholder="Cerca per nome..." autocomplete="off" maxlength="20">
+    <input type="text" id="admText" placeholder="Messaggio da mostrare sullo schermo (max 160)" autocomplete="off" maxlength="160" style="margin-top:6px">
+    <div class="row" style="margin:6px 0"><button id="admPLoad">Carica giocatori</button><button id="admAll">Messaggio a tutti</button></div>
+    <div id="admPlayers" class="admlist" style="max-height:46vh"></div>
     <h3 class="adh">Strumenti modder</h3>
     <label class="chk" for="admGod"><input type="checkbox" id="admGod"> Invincibile</label>
     <label class="chk" for="admBoost"><input type="checkbox" id="admBoost"> Super velocità</label>
@@ -869,6 +915,8 @@ for(const [id,name,price,body,limb,head,hat,a,b] of MORE){
   const hf=HATS[hat], extra=hat==="shades"||hat==="mask"||hat==="glasses"||hat==="mustache"||hat==="bandana";
   SKINS.push({id,name,price,body,limb,head,deco(g){hf(g,a,b);}});
 }
+const PRICES={classic:0,ninja:120,robot:200,alien:180,flame:300,gold:600,santa:100,elf:100,snowman:140,reindeer:160,ginger:120,capblu:40,capverde:40,cilindro:80,marinaio:70,punk:110,giardiniere:70,astronauta:220,festa:60,gattino:80,coniglietto:80,mago:240,pirata:200,cuoco:80,cowboy:130,vichingo:190,fiorellino:70,elica:90,dj:140,cool:100,bandana:60,lana:60,afro:110,supereroe:200,marziano:150,principessa:170,incappucciato:120,germoglio:60,fiocco:50,professore:110,baffone:70,stellina:130,ghiaccio:180,magma:260,zombie:150,fantasma:210,vampiro:230,samurai:280,faraone:300,scimmietta:90,orsetto:100,panda:160,volpe:120,unicorno:320,draghetto:400,neon:250,pompiere:130,poliziotto:110,dottore:100,sportivo:80,hippie:90};
+for(const s of SKINS) if(PRICES[s.id]!=null) s.price=PRICES[s.id];
 const SK={}; for(const s of SKINS) SK[s.id]=s;
 
 /* Disegna l'omino in coordinate locali. mode: hang (appeso), run, curl (raggomitolato in capriola), idle (anteprima). */
@@ -919,7 +967,7 @@ const cv=$("cv"), ctx=cv.getContext("2d",{alpha:false});
 let CW=0,CH=0,DPR=1,S=1,zNow=1,shake=0,camY=0,Q=2,vig=null,fAvg=16,lastQ=0;
 let mode="menu", phase="idle";           // phase: idle | count | run | done
 let FD=false, MOD={god:false,boost:false,used:false}, specKey=null;
-let me=null, bots=[], level=2, mapIdx=0, raceLvl=2, raceMap=0, web=false, parts=[], trails={}, flakes=[], RS=[], PC=[], rewarded=false;
+let mapRand=false, me=null, bots=[], level=2, mapIdx=0, raceLvl=2, raceMap=0, web=false, parts=[], trails={}, flakes=[], RS=[], PC=[], rewarded=false;
 let countT=0, runStart=0, camX=-80, lastNow=0, lastPres=0, resT=0, lastCount=0;
 let quickMode=false, quickT2=0, quickLeft=0;
 let roomCap=null, room=null, usingLobby=false, offPeers=null, roomName="", joinT=0, lastRd=0, myPeer=null, roster=[], rem={}, lateNote=false;
@@ -958,7 +1006,9 @@ function showBest(){
 }
 showBest();
 
+function applyRot(){document.documentElement.classList.toggle("rot",!!SET.rot&&window.innerHeight>window.innerWidth);}
 function resize(){
+  applyRot();
   const maxD=Q===2?3:Q===1?2:1.25, budget=Q===2?3.3e6:Q===1?1.7e6:.8e6;
   DPR=Math.min(maxD,window.devicePixelRatio||1);CW=cv.clientWidth;CH=cv.clientHeight;
   while(CW*CH*DPR*DPR>budget&&DPR>.5) DPR-=.05;
@@ -971,6 +1021,9 @@ function resize(){
 window.addEventListener("resize",()=>{resize();if(PANO)buildPano(MAP);});
 
 /* ---------- audio (sintetizzato, nessun file) ---------- */
+const SET={zoom:1,rot:false,shake:true,sv:1,mv:1};
+try{const j=JSON.parse(localStorage.getItem("yuye-set")||"{}");if(j.zoom>=.6&&j.zoom<=1.2)SET.zoom=j.zoom;SET.rot=!!j.rot;SET.shake=j.shake!==false;if(j.sv>=0&&j.sv<=1)SET.sv=j.sv;if(j.mv>=0&&j.mv<=1)SET.mv=j.mv;}catch(e){}
+function saveSet(){try{localStorage.setItem("yuye-set",JSON.stringify(SET))}catch(e){}}
 const A={ctx:null,mute:false,step:0,next:0};
 try{A.mute=localStorage.getItem("yuye-mute")==="1"}catch(e){}
 function mf(m){return 440*Math.pow(2,(m-69)/12)}
@@ -981,7 +1034,7 @@ function audioInit(){
     const c=A.ctx=new C();
     A.master=c.createGain();A.master.gain.value=A.mute?0:1;A.master.connect(c.destination);
     A.mus=c.createGain();A.mus.gain.value=.2;A.mus.connect(A.master);
-    A.sfx=c.createGain();A.sfx.gain.value=.55;A.sfx.connect(A.master);
+    A.sfx=c.createGain();A.sfx.gain.value=.55*SET.sv;A.sfx.connect(A.master);A.mus.gain.value=.2*SET.mv;
     const nb=c.createBuffer(1,c.sampleRate,c.sampleRate),d=nb.getChannelData(0);
     for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1; A.nb=nb;
     A.next=c.currentTime+.1;A.step=0;setInterval(sched,30);
@@ -1051,12 +1104,16 @@ function anchorY(ax){
   return cl(ax);
 }
 function nextAnchor(p,lo,hi){
-  lo=lo||25;hi=hi||600;
-  for(let i=lb(p.x-OBSW);i<OBS.length;i++){
+  lo=lo||25;hi=hi||600; let best=null,bs=1e9;
+  for(let i=lb(p.x-OBSW-300);i<OBS.length;i++){
     const o=OBS[i]; if(o.x>p.x+hi+40) break;
-    if(o.k==="a"&&o.cx>p.x+lo&&o.cx<p.x+hi&&p.y-o.cy>30&&Math.hypot(o.cx-p.x,p.y-o.cy)<580) return o;
+    if(o.k!=="a") continue;
+    const dx=o.cx-p.x, d=Math.hypot(dx,o.cy-p.y);      // anche da sopra, di lato o leggermente dietro
+    if(dx<-Math.min(lo,60)-120||dx>hi||d<60||d>560) continue;
+    const sc=d+(dx<0?260:0)+(o.cy>p.y?60:0)-(dx>lo?40:0);
+    if(sc<bs){bs=sc;best=o;}
   }
-  return null;
+  return best;
 }
 function tryAttach(p){
   if(ZONES.length&&(lift(p.x)>40||lift(p.x+300)>40||lift(p.x+500)>40)){
@@ -1065,7 +1122,7 @@ function tryAttach(p){
     if(lift(p.x)>40) return false;
   }
   {const a=nextAnchor(p,90,430);   // perni a mezz'aria anche dove il soffitto c'è
-   if(a&&p.y-a.cy>45){p.att={x:a.cx,y:a.cy,len:Math.hypot(a.cx-p.x,p.y-a.cy),an:1};p.attT=0;return true;}}
+   if(a){p.att={x:a.cx,y:a.cy,len:Math.hypot(a.cx-p.x,p.y-a.cy),an:1};p.attT=0;return true;}}
   const dy0=p.y-cl(p.x); if(dy0<40||dy0>580) return false;
   if(MAP.vine){                                   // nella giungla ti aggrappi alla prossima liana
     let k=Math.floor((p.x+50)/ANCH), ax=anchorX(k); while(ax<p.x+50){k++;ax=anchorX(k);}
@@ -1471,7 +1528,7 @@ function updInfo(){
   $("lvlInfo").textContent="Vincere in "+LV[level].name.toLowerCase()+" vale "+LV[level].pts+" punti.";
 }
 function applySel(){
-  document.querySelectorAll(".mapsel").forEach(s=>s.value=String(mapIdx));
+  document.querySelectorAll(".mapsel").forEach(s=>s.value=mapRand?"r":String(mapIdx));
   document.querySelectorAll(".lvlseg").forEach(sg=>sg.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(+b.dataset.l===level))));
   updInfo();
   if(phase==="idle"){buildTrack(mapIdx,level);buildPano(MAPS[mapIdx]);}
@@ -1480,20 +1537,26 @@ function applySel(){
 function refreshMaps(){
   document.querySelectorAll(".mapsel").forEach(s=>{
     s.textContent="";
+    {const o=document.createElement("option");o.value="r";o.textContent="Casuale (a sorpresa)";s.append(o);}
     MAPS.forEach((m,i)=>{const o=document.createElement("option");o.value=String(i);const ok=mapOpen(i);o.textContent=ok?m.name:m.name+" (livello "+mapLv(i)+")";o.disabled=!ok;s.append(o);});
-    s.value=String(mapIdx);
+    s.value=mapRand?"r":String(mapIdx);
   });
 }
+function rollMap(){
+  const ok=[];for(let i=0;i<MAPS.length;i++) if(mapOpen(i)) ok.push(i);
+  if(ok.length) mapIdx=ok[Math.floor(Math.random()*ok.length)];
+}
 document.querySelectorAll(".mapsel").forEach(s=>{
-  s.addEventListener("change",()=>{if(!mapOpen(+s.value)){s.value=String(mapIdx);return;}mapIdx=+s.value;applySel();});
+  s.addEventListener("change",()=>{if(s.value==="r"){mapRand=true;rollMap();applySel();return;}mapRand=false;if(!mapOpen(+s.value)){s.value=String(mapIdx);return;}mapIdx=+s.value;applySel();});
 });
 refreshMaps();
 document.querySelectorAll(".lvlseg button").forEach(b=>b.addEventListener("click",()=>{level=+b.dataset.l;applySel();}));
 
 /* ---------- avvio gara ---------- */
-function hideAll(){for(const id of ["menu","lobby","results","shop","chest","account","admin"])$(id).hidden=true}
+function hideAll(){for(const id of ["menu","lobby","results","shop","chest","settings","account","admin"])$(id).hidden=true}
 function pres(o){if(room){try{const r=room.presence(o);if(r&&r.catch)r.catch(()=>{});}catch(e){}}}
 function startRace(opts){
+  if(mapRand&&!(opts&&opts.map!=null)) rollMap();
   audioInit(); raceBots=opts&&opts.nb?opts.nb:0;
   raceMap=opts&&opts.map!=null?opts.map:mapIdx; raceLvl=opts&&opts.lvl?opts.lvl:level;
   buildTrack(raceMap,raceLvl); buildPano(MAP);
@@ -1623,6 +1686,7 @@ function renderLobby(){
 }
 function hostStart(mp,lv,nb){
   if(!room) return;
+  if(mapRand&&typeof mp!=="number") rollMap();
   const list=peersOf().sort((a,b)=>a.peer<b.peer?-1:1).slice(0,COLORS_ROSTER.length);
   const nbots=typeof nb==="number"?nb:Math.min(botN,Math.max(0,COLORS_ROSTER.length-list.length));
   pres({rd:lastRd+1,ro:list.map(p=>p.peer).join(",")+(nbots?",#"+nbots:""),st:"count",mp:(typeof mp==="number"?mp:mapIdx),lv:(typeof lv==="number"?lv:level)});
@@ -1735,7 +1799,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const FX=(function(){
   const c=$("fx"),g=c.getContext("2d"); let P=[],run=false,W=0,H=0,D=1,last=0,rainT=null;
   const COL=["#ff5a5f","#ffd23f","#4cc9f0","#80ed99","#f15bb5","#c77dff","#ffffff","#ff9f1c"];
-  function size(){D=Math.min(2,window.devicePixelRatio||1);W=window.innerWidth;H=window.innerHeight;c.width=Math.round(W*D);c.height=Math.round(H*D);}
+  function size(){D=Math.min(2,window.devicePixelRatio||1);const rt=document.documentElement.classList.contains("rot");W=rt?window.innerHeight:window.innerWidth;H=rt?window.innerWidth:window.innerHeight;c.width=Math.round(W*D);c.height=Math.round(H*D);}
   window.addEventListener("resize",size);size();
   function add(o){if(P.length>520)P.shift();P.push(o);if(!run){run=true;last=performance.now();requestAnimationFrame(loop);}}
   function confetti(x,y,n,sp,spread,dir){
@@ -1852,8 +1916,19 @@ function renderShop(){
   const keep=$("shop").scrollTop;
   $("shopPts").textContent=SAVE.pts;
   const g=$("shopGrid");g.textContent="";
-  for(const sk of SKINS){
-    if(sk.founder&&!SAVE.owned.includes(sk.id)) continue;
+  const q=$("shopQ").value.trim().toLowerCase(), so=$("shopSort").value, fl=$("shopF").value;
+  let L=SKINS.filter(sk=>{
+    if(sk.founder&&!SAVE.owned.includes(sk.id)) return false;
+    const ow=SAVE.owned.includes(sk.id);
+    if(q&&!sk.name.toLowerCase().includes(q)) return false;
+    if(fl==="buy"&&ow) return false; if(fl==="own"&&!ow) return false;
+    if(fl==="can"&&(ow||SAVE.pts<sk.price)) return false; if(fl==="xmas"&&!sk.xmas) return false;
+    return true;
+  });
+  if(so==="pa") L.sort((a,b)=>a.price-b.price||a.name.localeCompare(b.name)); else if(so==="pd") L.sort((a,b)=>b.price-a.price||a.name.localeCompare(b.name));
+  else if(so==="na") L.sort((a,b)=>a.name.localeCompare(b.name)); else if(so==="nd") L.sort((a,b)=>b.name.localeCompare(a.name));
+  $("shopCnt").textContent=L.length+" skin"+(L.length?"":" - nessun risultato");
+  for(const sk of L){
     const owned=SAVE.owned.includes(sk.id), on=SAVE.eq===sk.id;
     const d=document.createElement("div");d.className="sk"+(on?" on":"");
     const c=document.createElement("canvas");c.width=160;c.height=200;
@@ -1929,7 +2004,7 @@ function update(dt,now){
   }
   if(phase==="done"){resT+=dt;if(resT>.4){resT=0;RS=racers();renderResults();}}
   const sp=me?Math.hypot(me.vx,me.vy):0;
-  const zt=1;
+  const zt=SET.zoom;
   zNow+=(zt-zNow)*Math.min(1,dt*3);
   const st=mode==="spectate"?specTarget():null;
   const fx=me?me.x:(st?st.x:80), vw=CW/(S*zNow), target=Math.max(-80,Math.min(fx-vw*.27,FINISH-vw+240));
@@ -2026,7 +2101,7 @@ function drawLayer(img,f,zs,oy){
 }
 function draw(now){
   const k=DPR, zs=S*zNow, oy=-camY*zs, vw=CW/zs, m=MAP;
-  const sx=shake?(Math.random()-.5)*shake:0, sy=shake?(Math.random()-.5)*shake:0;
+  const sx=shake&&SET.shake?(Math.random()-.5)*shake:0, sy=shake&&SET.shake?(Math.random()-.5)*shake:0;
   const tw=(phase==="run"||phase==="done")?now-runStart:0;
   ctx.setTransform(k,0,0,k,0,0);
   // cielo e panorama a tre strati
@@ -2356,7 +2431,27 @@ function setGfx(g){
 }
 $("gfxBtn").addEventListener("click",()=>setGfx(GFX[(GFX.indexOf(gfx)+1)%3]));
 $("gfxBtn").textContent="Grafica: "+GL[gfx];
-$("shopBack").addEventListener("click",()=>{$("shop").hidden=true;$("menu").hidden=false;showBest();});
+function setUI(){
+  $("setZoom").value=Math.round(SET.zoom*100);$("setZoomV").textContent=Math.round(SET.zoom*100)+"%";
+  $("setRot").checked=SET.rot;$("setShake").checked=SET.shake;$("setSnd").checked=!A.mute;
+  $("setSfx").value=Math.round(SET.sv*100);$("setSfxV").textContent=Math.round(SET.sv*100)+"%";
+  $("setMus").value=Math.round(SET.mv*100);$("setMusV").textContent=Math.round(SET.mv*100)+"%";
+}
+function audioSet(){if(A.sfx)A.sfx.gain.value=.55*SET.sv;if(A.mus)A.mus.gain.value=.2*SET.mv;}
+$("openSet").addEventListener("click",()=>{hideAll();$("settings").hidden=false;setUI();});
+const setClose=()=>{$("settings").hidden=true;$("menu").hidden=false;};
+$("setBack").addEventListener("click",setClose);$("setBack2").addEventListener("click",setClose);
+$("setZoom").addEventListener("input",e=>{SET.zoom=+e.target.value/100;$("setZoomV").textContent=e.target.value+"%";saveSet();});
+$("setRot").addEventListener("change",e=>{SET.rot=e.target.checked;saveSet();window.dispatchEvent(new Event("resize"));});
+$("setShake").addEventListener("change",e=>{SET.shake=e.target.checked;saveSet();});
+$("setSnd").addEventListener("change",e=>{audioInit();setMute(!e.target.checked);});
+$("setSfx").addEventListener("input",e=>{SET.sv=+e.target.value/100;$("setSfxV").textContent=e.target.value+"%";audioSet();saveSet();});
+$("setMus").addEventListener("input",e=>{SET.mv=+e.target.value/100;$("setMusV").textContent=e.target.value+"%";audioSet();saveSet();});
+$("setReset").addEventListener("click",()=>{SET.zoom=1;SET.rot=false;SET.shake=true;SET.sv=1;SET.mv=1;saveSet();audioSet();setMute(false);setGfx("auto");setUI();window.dispatchEvent(new Event("resize"));});
+if(SET.rot) window.dispatchEvent(new Event("resize"));
+const shopClose=()=>{$("shop").hidden=true;$("menu").hidden=false;showBest();};
+$("shopBack").addEventListener("click",shopClose);$("shopBack2").addEventListener("click",shopClose);
+$("shopQ").addEventListener("input",renderShop);$("shopSort").addEventListener("change",renderShop);$("shopF").addEventListener("change",renderShop);
 $("again").addEventListener("click",()=>{
   if(mode==="solo"||mode==="escape"){$("results").hidden=true;startRace();}
   else if(quickMode){leaveRoom();$("results").hidden=true;$("menuBtn").hidden=true;enterQuick();}
@@ -2380,7 +2475,7 @@ function adminOp(f){
 function adminEmail(){const u=ACC.user;return !!(u&&String(u.email||"").toLowerCase()===ADMIN_EMAIL);}
 function adminSetup(){
   const a=isAdminUser(); FD=a; $("admRow").hidden=!adminEmail();
-  if(window.YuyeNet) YuyeNet.setToken(a?ACC.token:null);
+  if(window.YuyeNet) YuyeNet.setToken((ACC.user&&ACC.user.emailVerified)?ACC.token:null);
   if(typeof showBest==="function") showBest();
   if(a&&rulesNew&&SAVE.uid===ACC.user.uid&&!cloudHasFounder){cloudHasFounder=true;adminOp({owned:SAVE.owned.includes("founder")?SAVE.owned:SAVE.owned.concat(["founder"])});}
 }
@@ -2435,13 +2530,13 @@ function profRender(){
 }
 const WELCOME=100, NAME_RE=/^[A-Za-z0-9_.-]{3,14}$/, ADMIN_EMAIL="caielliandrea@gmail.com";
 let cloudNC=0, cloudClaimed=false, nameConfirm="", cloudHasFounder=false, rulesNew=true, xpOK;
-const BUILD="2026-12-19.3";
+const BUILD="2026-12-19.4";
 function applyCloud(c){
   SAVE.bio=String(c.bio||"").slice(0,120); SAVE.av=(typeof c.avatar==="string"&&c.avatar.startsWith("data:image/"))?c.avatar:"";
   SAVE.pts=c.pts|0; SAVE.owned=(Array.isArray(c.owned)?c.owned:[]).filter(id=>SK[id]); if(!SAVE.owned.includes("classic"))SAVE.owned.push("classic");
   SAVE.eq=SK[c.eq]&&SAVE.owned.includes(c.eq)?c.eq:"classic"; SAVE.best=+c.best||0;
   cloudNick=String(c.nick||""); if(cloudNick){SAVE.nick=cloudNick.slice(0,14);nick=SAVE.nick;$("nick").value=nick;}
-  SAVE.rev=c.rev|0; cloudNC=c.nickChanges|0; SAVE.xp=c.xp|0; SAVE.ch=c.chests|0; cloudHasFounder=SAVE.owned.includes("founder");
+  SAVE.rev=c.rev|0; cloudNC=c.nickChanges|0; SAVE.xp=c.xp|0; SAVE.ch=c.chests|0; cloudHasFounder=SAVE.owned.includes("founder"); if(c.banned===true) setTimeout(accBanned,0);
   if(isAdminUser()&&!SAVE.owned.includes("founder")) SAVE.owned.push("founder");
 }
 function resetLocal(){SAVE.xp=0;SAVE.ch=0;SAVE.pts=0;SAVE.owned=["classic"];SAVE.eq="classic";SAVE.best=0;SAVE.rev=0;}
@@ -2631,6 +2726,75 @@ $("openAdmin").addEventListener("click",()=>{
 });
 $("admBack").addEventListener("click",()=>{clearInterval(admT);$("admin").hidden=true;$("menu").hidden=false;});
 $("admRefresh").addEventListener("click",()=>admRefresh());
+let admPl=[], admOn=[];
+function admUnion(a,b){return Array.from(new Set((a||[]).concat(b||[])));}
+async function admLoadPlayers(){
+  if(!ACC.listPlayers){admMsg("Account non disponibile.");return;}
+  admMsg("Carico i giocatori...",true);
+  try{admPl=await ACC.listPlayers();}catch(e){admMsg("Non riesco a leggere i giocatori ("+((e&&e.code)||"errore")+"). Ripubblica le regole Firestore del README (sezione 2).");return;}
+  try{const m=await YuyeNet.players();admOn=m.list||[];}catch(e){admOn=[];}
+  admMsg("");admPRender();
+}
+function admPRender(){
+  const box=$("admPlayers"),q=$("admPQ").value.trim().toLowerCase();box.textContent="";
+  const onl=uid=>admOn.filter(x=>x.uid===uid);
+  const L=admPl.filter(p=>!q||p.nick.toLowerCase().includes(q)).sort((a,b)=>(onl(b.uid).length-onl(a.uid).length)||(b.xp-a.xp));
+  $("admPCount").textContent="("+admPl.length+" registrati, "+admOn.filter(x=>x.uid).length+" online)";
+  const anon=admOn.filter(x=>!x.uid);
+  if(!L.length){const p=document.createElement("p");p.className="hint";p.textContent=admPl.length?"Nessun risultato.":"Premi Carica giocatori.";box.append(p);}
+  for(const p of L){
+    const on=onl(p.uid)[0], d=document.createElement("div");d.className="admr";
+    const h=document.createElement("b");h.textContent=(p.nick||"(senza nome)")+" · liv "+lvOf(p.xp)+" · "+p.pts+" pt · "+p.owned.length+" skin";
+    if(on){const c=document.createElement("span");c.className="chip";c.textContent=on.room?"IN STANZA":"ONLINE";h.append(c);}
+    if(p.banned){const c=document.createElement("span");c.className="chip red";c.textContent="BANNATO";h.append(c);}
+    d.append(h);
+    const r=document.createElement("div");r.className="row";
+    r.append(
+      admBtn("+1000 pt",()=>admEdit(p,{pts:Math.min(1000000,p.pts+1000)},"+1000 punti a "+p.nick)),
+      admBtn("+500 XP",()=>admEdit(p,{xp:Math.min(1000000,p.xp+500)},"+500 XP a "+p.nick)),
+      admBtn("Tutte le skin",()=>admEdit(p,{owned:admUnion(p.owned,SKINS.map(x=>x.id))},"Skin sbloccate a "+p.nick)),
+      admBtn(p.banned?"Togli ban":"Banna",()=>admEdit(p,{banned:!p.banned},(p.banned?"Sbannato ":"Bannato ")+p.nick))
+    );
+    if(on){
+      r.append(admBtn("Messaggio",()=>admSendTo({uid:p.uid},p.nick)),admBtn("Espelli",()=>{YuyeNet.kick(on.id);admMsg(p.nick+" espulso.",true);}));
+      if(on.room) r.append(admBtn("Guarda",()=>admWatch(on.room)));
+    }
+    d.append(r);box.append(d);
+  }
+  for(const x of anon){
+    const d=document.createElement("div");d.className="admr";
+    const h=document.createElement("b");h.textContent=(x.nm||"Ospite")+" (senza account)";const c=document.createElement("span");c.className="chip";c.textContent=x.room?"IN STANZA":"ONLINE";h.append(c);d.append(h);
+    const r=document.createElement("div");r.className="row";
+    r.append(admBtn("Messaggio",()=>admSendTo({id:x.id},x.nm||"ospite")),admBtn("Espelli",()=>{YuyeNet.kick(x.id);admMsg("Espulso.",true);}));
+    if(x.room) r.append(admBtn("Guarda",()=>admWatch(x.room)));
+    d.append(r);box.append(d);
+  }
+}
+async function admEdit(p,f,okm){
+  if(!isAdminUser()) return;
+  try{
+    await ACC.adminSet(p.uid,f);
+    Object.assign(p,f);
+    if("banned" in f&&window.YuyeNet) YuyeNet.ban(p.uid,f.banned);
+    admMsg(okm+".",true);admPRender();
+  }catch(e){admMsg("Il server ha rifiutato ("+((e&&e.code)||"errore")+"). Ripubblica le regole Firestore del README (sezione 2).");}
+}
+async function admSendTo(t,nm){
+  const text=$("admText").value.trim(); if(!text){admMsg("Scrivi prima il messaggio nella casella.");return;}
+  const n=await YuyeNet.sendMsg(t,text);
+  admMsg(n?("Messaggio inviato"+(nm?" a "+nm:"")+"."):((nm||"Il giocatore")+" non è online: i messaggi arrivano solo a chi sta giocando adesso."),!!n);
+}
+$("admPLoad").addEventListener("click",admLoadPlayers);
+$("admPQ").addEventListener("input",admPRender);
+$("admAll").addEventListener("click",()=>admSendTo({all:true},"tutti"));
+let amsgT=null;
+if(window.YuyeNet) YuyeNet.onMessage(t=>{$("amsgT").textContent=t;$("amsg").hidden=false;try{sfx("lvl");}catch(e){}clearTimeout(amsgT);amsgT=setTimeout(()=>{$("amsg").hidden=true;},9000);});
+$("amsg").addEventListener("click",()=>{$("amsg").hidden=true;});
+function accBanned(){
+  if(isAdminUser()) return;
+  Promise.resolve(ACC.signOut()).catch(()=>{});
+  setTimeout(()=>{hideAll();$("account").hidden=false;accMsg("Questo account è stato bannato dal fondatore.");},500);
+}
 async function admRefresh(quiet){
   if(!window.YuyeNet){admMsg("Il server delle stanze non è configurato.");return;}
   try{const m=await YuyeNet.list();admRender(m);if(!quiet)admMsg("");}
@@ -2685,7 +2849,17 @@ $("admGod").addEventListener("change",()=>{MOD.god=$("admGod").checked;if(MOD.go
 $("admBoost").addEventListener("change",()=>{MOD.boost=$("admBoost").checked;if(MOD.boost)MOD.used=true;});
 $("admPts").addEventListener("click",()=>{if(adminOp({pts:Math.min(1000000,SAVE.pts+1000)}))admMsg("+1000 punti: totale "+SAVE.pts+".",true);});
 $("admXp").addEventListener("click",()=>{if(adminOp({xp:Math.min(1000000,(SAVE.xp|0)+500)})){showBest();admMsg("+500 XP: livello "+myLevel()+".",true);}});
-$("admSkins").addEventListener("click",()=>{if(adminOp({owned:SKINS.map(x=>x.id)}))admMsg("Tutte le skin sbloccate.",true);});
+$("admSkins").addEventListener("click",async()=>{
+  const u=ACC.user; if(!isAdminUser()||SAVE.uid!==u.uid) return;
+  try{
+    await cloudQ; const c=await ACC.load(u.uid)||{};
+    const all=Array.from(new Set((c.owned||[]).concat(SKINS.map(x=>x.id))));   // tiene anche le skin vecchie che il cloud conosce
+    SAVE.owned=all.filter(id=>SK[id]); persist();
+    const od={op:"admin",owned:all,rev:c.rev|0};
+    await ACC.save(u.uid,od); SAVE.rev=c.rev|0;
+    admMsg("Tutte le skin sbloccate ("+SAVE.owned.length+").",true);
+  }catch(e){admMsg("Non riuscito: "+errText(e)+". Ripubblica le regole Firestore dal README.");await cloudResync(u,e,true);}
+});
 $("admJump").addEventListener("click",()=>{if(me&&phase==="run"){MOD.used=true;me.x=Math.min(me.x+1500,FINISH-300);me.att=null;}});
 setInterval(()=>{const v=FD&&!!me&&phase==="run";if($("admJump").hidden===v)$("admJump").hidden=!v;},400);
 

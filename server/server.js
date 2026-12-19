@@ -45,6 +45,20 @@ function checkToken(tok, certs, project, now, info) {
     return { email: pay.email.toLowerCase(), uid: pay.sub };
   } catch (e) { return no("sig"); }
 }
+const banned = new Set();                          // uid bannati (in memoria; il segno permanente sta nel database)
+function checkBan(uid, tok, c) {                   // legge il documento del giocatore con il suo stesso token: il campo "banned"
+  if (!PROJECT) return;
+  const req = https.request({ host: "firestore.googleapis.com", path: "/v1/projects/" + PROJECT + "/databases/(default)/documents/players/" + encodeURIComponent(uid), headers: { authorization: "Bearer " + tok } }, res => {
+    let d = ""; res.on("data", x => { if (d.length < 200000) d += x; });
+    res.on("end", () => {
+      try {
+        const j = JSON.parse(d);
+        if (j && j.fields && j.fields.banned && j.fields.banned.booleanValue === true) { banned.add(uid); if (!c.dead) { send(c, { t: "kicked", ban: 1 }); leave(c); } }
+      } catch (e) { }
+    });
+  });
+  req.on("error", () => { }); req.setTimeout(8000, () => req.destroy()); req.end();
+}
 function authAdmin(c, tok) {
   if (!PROJECT) return send(c, { t: "adm", ok: false, m: "no-project" });
   getCerts((err, certs) => {
@@ -52,6 +66,11 @@ function authAdmin(c, tok) {
     const inf = {};
     const u = checkToken(tok, certs, PROJECT, undefined, inf);
     c.admin = !!(u && u.email === ADMIN_EMAIL);
+    if (u) { c.uid = u.uid; c.email = u.email; c.tok = tok; } else { c.uid = null; }
+    if (u && !c.admin) {
+      if (banned.has(u.uid)) { send(c, { t: "kicked", ban: 1 }); leave(c); return; }
+      checkBan(u.uid, tok, c);
+    }
     if (c.admin) c.p.fd = 1; else delete c.p.fd;
     if (c.room && !c.spy) broadcast(c.room, { t: "pr", peer: c.id, p: { fd: c.admin ? 1 : null } }, c);
     console.log("auth admin:", c.admin ? "ok" : "no", u ? u.email : "-", inf.why || "", inf.got || "", inf.want || "");
@@ -237,6 +256,27 @@ function onText(c, text) {
       const room = rooms.get(String(m.code || "").toLowerCase());
       if (!room) return send(c, { t: "err", m: "noroom" });
       watch(c, room); break;
+    }
+    case "adm_players": {
+      if (!c.admin) return send(c, { t: "err", m: "admin" });
+      const list = [...all].filter(x => !x.dead && !x.admin).map(x => ({ id: x.id, uid: x.uid || null, nm: x.p.nm || "", room: x.room ? x.room.code : "", spy: 0, st: x.p.st || "" }));
+      send(c, { t: "adm_players", list, banned: [...banned] }); break;
+    }
+    case "adm_ban": {
+      if (!c.admin || typeof m.uid !== "string" || m.uid.length > 128) return;
+      if (m.on) banned.add(m.uid); else banned.delete(m.uid);
+      if (m.on) for (const x of all) if (x.uid === m.uid && !x.admin) { send(x, { t: "kicked", ban: 1 }); leave(x); }
+      break;
+    }
+    case "adm_msg": {
+      if (!c.admin) return send(c, { t: "err", m: "admin" });
+      const text = String(m.text || "").slice(0, 160).trim(); if (!text) return;
+      let n = 0;
+      for (const x of all) {
+        if (x.dead || x.admin) continue;
+        if (m.all || (m.uid && x.uid === m.uid) || (m.id && x.id === m.id)) { send(x, { t: "amsg", text }); n++; }
+      }
+      send(c, { t: "adm_sent", n }); break;
     }
     case "adm_kick": {
       if (!c.admin) return send(c, { t: "err", m: "admin" });

@@ -50,5 +50,7 @@
   };
   A.reset=function(e){return A.init().then(function(){return A.auth.sendPasswordResetEmail(e);});};
   A.load=function(uid){return A.db.collection("players").doc(uid).get().then(function(d){return d.exists?d.data():null;});};
+  A.listPlayers=function(){return A.db.collection("players").get().then(function(q){var o=[];q.forEach(function(d){var x=d.data();o.push({uid:d.id,nick:x.nick||"",pts:x.pts|0,xp:x.xp|0,owned:x.owned||[],banned:x.banned===true,bio:x.bio||"",upd:x.updated&&x.updated.toMillis?x.updated.toMillis():0});});return o;});};
+  A.adminSet=function(uid,data){var d=Object.assign({},data,{op:"adminx",updated:firebase.firestore.FieldValue.serverTimestamp()});return A.db.collection("players").doc(uid).set(d,{merge:true});};
   A.save=function(uid,data){var d=Object.assign({},data,{updated:firebase.firestore.FieldValue.serverTimestamp()});return A.db.collection("players").doc(uid).set(d,{merge:true});};
 })();

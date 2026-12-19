@@ -4,7 +4,7 @@
   var base=String(window.YUYE_SERVER||"").replace(/\/+$/,"");
   if(!base){window.YuyeNet=null;return;}
   var wsUrl=base.replace(/^http/i,"ws");
-  var ws=null, openP=null, hb=null, cur=null, retry=0, retryT=null, statusCb=null, tokenFn=null, isAdm=false, admI=null, listW=null, kickCb=null;
+  var ws=null, openP=null, hb=null, cur=null, retry=0, retryT=null, statusCb=null, tokenFn=null, isAdm=false, admI=null, listW=null, kickCb=null, plW=null, msgCb=null, sentCb=null;
 
   function send(o){ if(ws&&ws.readyState===1){try{ws.send(JSON.stringify(o));}catch(e){}} }
   function status(t){ if(statusCb){try{statusCb(t);}catch(e){}} }
@@ -70,6 +70,9 @@
     var m; try{m=JSON.parse(ev.data);}catch(e){return;}
     if(m.t==="adm"){ isAdm=!!m.ok; admI={ok:isAdm,m:m.m,got:m.got,want:m.want}; if(!isAdm&&m.m&&window.console)console.log("admin:",m.m); return; }
     if(m.t==="adm_rooms"){ if(listW){var lw=listW;listW=null;lw(m);} return; }
+    if(m.t==="adm_players"){ if(plW){var pw=plW;plW=null;pw(m);} return; }
+    if(m.t==="adm_sent"){ if(sentCb){var sc=sentCb;sentCb=null;sc(m.n|0);} return; }
+    if(m.t==="amsg"){ if(msgCb){try{msgCb(String(m.text||""));}catch(e){}} return; }
     if(m.t==="kicked"){ var kr=cur; cur=null; if(kr)kr.hs=[]; if(kickCb){try{kickCb();}catch(e){}} return; }
     var r=cur; if(!r) return;
     if(m.t==="joined"){
@@ -110,6 +113,29 @@
     admInfo:function(){ return admI; },
     onKick:function(fn){ kickCb=fn; },
     kick:function(peer){ send({t:"adm_kick",peer:peer}); },
+    onMessage:function(fn){ msgCb=fn; },
+    ban:function(uid,on){ send({t:"adm_ban",uid:uid,on:!!on}); },
+    sendMsg:function(target,text){          // target: {uid} | {id} | {all:true}
+      return new Promise(function(res){
+        sentCb=res; var o={t:"adm_msg",text:text}; for(var k in target) o[k]=target[k]; send(o);
+        setTimeout(function(){ if(sentCb){sentCb=null;res(0);} },5000);
+      });
+    },
+    players:function(){
+      return open().then(function(){ return new Promise(function(res,rej){
+        var done=false, tries=0;
+        plW=function(m){done=true;res(m);};
+        function go(){
+          if(done) return;
+          if(isAdm){ send({t:"adm_players"}); return; }
+          if(++tries>40){ plW=null; rej(new Error("noadmin")); return; }
+          if(tries%8===1) sendAuth();
+          setTimeout(go,250);
+        }
+        go();
+        setTimeout(function(){ if(!done){plW=null;rej(new Error("timeout"));} },14000);
+      }); });
+    },
     list:function(){
       return open().then(function(){ return new Promise(function(res,rej){
         var done=false, tries=0;
