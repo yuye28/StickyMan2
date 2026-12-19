@@ -48,12 +48,13 @@ function checkToken(tok, certs, project, now, info) {
 function authAdmin(c, tok) {
   if (!PROJECT) return send(c, { t: "adm", ok: false, m: "no-project" });
   getCerts((err, certs) => {
-    if (err || c.dead) return send(c, { t: "adm", ok: false, m: "certs" });
+    if (err || c.dead) { console.log("auth admin: certs error", err && err.message); return send(c, { t: "adm", ok: false, m: "certs" }); }
     const inf = {};
     const u = checkToken(tok, certs, PROJECT, undefined, inf);
     c.admin = !!(u && u.email === ADMIN_EMAIL);
     if (c.admin) c.p.fd = 1; else delete c.p.fd;
     if (c.room && !c.spy) broadcast(c.room, { t: "pr", peer: c.id, p: { fd: c.admin ? 1 : null } }, c);
+    console.log("auth admin:", c.admin ? "ok" : "no", u ? u.email : "-", inf.why || "", inf.got || "", inf.want || "");
     send(c, { t: "adm", ok: c.admin, m: c.admin ? undefined : (u ? "email" : inf.why), got: u ? u.email : inf.got, want: inf.want });
   });
 }
