@@ -179,7 +179,7 @@ const PRES = {
   nm: STR(14), code: NULLABLE(STR(8)), rd: v => Number.isInteger(v) && v >= 0 && v < 1e9, st: NULLABLE(STR(8)),
   x: NULLABLE(NUM), y: NULLABLE(NUM), ax: NULLABLE(NUM), f: NULLABLE(NUM), r: NULLABLE(NUM), d: NULLABLE(v => v === 0 || v === 1 || v === true || v === false),
   sk: NULLABLE(STR(12)), mp: NULLABLE(v => Number.isInteger(v) && v >= 0 && v < 50), lv: NULLABLE(v => Number.isInteger(v) && v >= 1 && v <= 3),
-  ro: NULLABLE(STR(100)), av: NULLABLE(v => typeof v === "string" && (v === "" || (v.length <= 12000 && v.startsWith("data:image/")))),
+  ro: NULLABLE(STR(100)), nb: NULLABLE(v => Number.isInteger(v) && v >= 0 && v <= 8), av: NULLABLE(v => typeof v === "string" && (v === "" || (v.length <= 12000 && v.startsWith("data:image/")))),
 };
 function cleanPresence(p) {
   const out = {}; if (!p || typeof p !== "object") return out;
