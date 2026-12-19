@@ -108,8 +108,9 @@ select,input[type=text]{border-radius:12px;box-shadow:0 2px 0 rgba(28,20,70,.12)
 .lvlbar{height:14px;border:2px solid var(--ink);background:#e9e4ff}
 .lvlbar i{background:linear-gradient(90deg,#ffb703,#ff7a45);background-size:200% 100%;animation:barShine 2.2s linear infinite;transition:width .6s}
 @keyframes barShine{to{background-position:-200% 0}}
-li.pl{border-radius:14px;animation:liIn .35s both}
-li.pl:nth-child(2){animation-delay:.06s}li.pl:nth-child(3){animation-delay:.12s}li.pl:nth-child(4){animation-delay:.18s}li.pl:nth-child(5){animation-delay:.24s}
+li.pl{border-radius:14px}
+li.pl.ani{animation:liIn .35s both}
+li.pl.ani:nth-child(2){animation-delay:.06s}li.pl.ani:nth-child(3){animation-delay:.12s}li.pl.ani:nth-child(4){animation-delay:.18s}li.pl.ani:nth-child(5){animation-delay:.24s}
 @keyframes liIn{from{opacity:0;transform:translateX(-14px)}to{opacity:1;transform:none}}
 li.pl.me{background:linear-gradient(90deg,#fff3c4,#fff);border-color:#e0a000}
 .tb{border-radius:999px;backdrop-filter:blur(4px)}
@@ -1685,22 +1686,25 @@ function awardCaught(){
 let lastXp=0, lastUp=[1,1];
 let lastWon=0;
 function resultsShow(kind){
-  $("results").hidden=false; renderResults(); celebrate(kind);
+  $("results").hidden=false; resKey=""; resFirst=true; renderResults(); celebrate(kind);
   const el=$("resPts"); el.textContent="";
   if(kind==="caught"){el.textContent="Ritenta: la prossima volta scappi!";}
   else{countUp(el,lastWon,900,"+"," punti");setTimeout(()=>{el.textContent="+"+lastWon+" punti  ·  Totale: "+SAVE.pts;},1000);}
   xpAnim();
 }
+let resKey="",resFirst=false;
 function renderResults(){
-  const rk=ranking(), ul=$("resList"); ul.textContent="";
+  const rk=ranking(), ul=$("resList"), key=rk.map(r=>r.name+"|"+r.f+"|"+(r.me?1:0)).join(";");
+  if(key!==resKey){ resKey=key; ul.textContent="";
   rk.forEach((r,i)=>{
-    const li=document.createElement("li");li.className="pl"+(r.me?" me":"");
+    const li=document.createElement("li");li.className="pl"+(r.me?" me":"")+(resFirst?" ani":"");
     const pos=document.createElement("span");pos.className="tm";pos.textContent=(i+1)+"°";
     const d=document.createElement("span");d.className="dot";d.style.background=dotCol(r);
     const n=document.createElement("span");n.className="nm";n.textContent=r.name+(r.me?" (tu)":"");
     const t=document.createElement("span");t.className="tm";t.textContent=r.f!=null?fmt(r.f):"in gara";
     li.append(pos,d,n,t);ul.append(li);
   });
+  resFirst=false; }
   $("resTitle").textContent=mode==="escape"?(caught?"Preso! ("+CHS.nm+")":"Sei scappato!"):(rk[0]&&rk[0].me&&me.fin!=null)?"Hai vinto!":"Traguardo!";
   let xt=lastXp?"+"+lastXp+" XP":""; if(lastXp&&lastUp[1]>lastUp[0]){xt+="  ·  Livello "+lastUp[1]+"! Nuovo forziere";const nm=MAPS.filter((m,i)=>mapLv(i)>lastUp[0]&&mapLv(i)<=lastUp[1]).map(m=>m.name);if(nm.length)xt+="  ·  Mappa sbloccata: "+nm.join(", ");}
   $("resXp").textContent=xt;
@@ -2421,7 +2425,7 @@ function profRender(){
 }
 const WELCOME=100, NAME_RE=/^[A-Za-z0-9_.-]{3,14}$/, ADMIN_EMAIL="caielliandrea@gmail.com";
 let cloudNC=0, cloudClaimed=false, nameConfirm="", cloudHasFounder=false, rulesNew=true, xpOK;
-const BUILD="2026-12-19.1";
+const BUILD="2026-12-19.2";
 function applyCloud(c){
   SAVE.bio=String(c.bio||"").slice(0,120); SAVE.av=(typeof c.avatar==="string"&&c.avatar.startsWith("data:image/"))?c.avatar:"";
   SAVE.pts=c.pts|0; SAVE.owned=(Array.isArray(c.owned)?c.owned:[]).filter(id=>SK[id]); if(!SAVE.owned.includes("classic"))SAVE.owned.push("classic");
