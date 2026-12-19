@@ -2355,7 +2355,7 @@ function admMsg(t,ok){const m=$("admMsg");m.textContent=t||"";m.style.color=ok?"
 function adminOp(f){
   const u=ACC.user; if(!isAdminUser()||SAVE.uid!==u.uid) return false;
   Object.assign(SAVE,f); persist();
-  const od={op:"admin",pts:SAVE.pts,owned:SAVE.owned.slice(),eq:SAVE.eq,best:SAVE.best}; if("xp" in f) od.xp=SAVE.xp|0;
+  const od={op:"admin"}; for(const k of ["pts","owned","xp","eq","best"]) if(k in f) od[k]=(k==="owned")?SAVE.owned.slice():(k==="xp"?(SAVE.xp|0):SAVE[k]);
   od.rev=SAVE.rev|0; const u2=ACC.user;
   cloudQ=cloudQ.then(()=>ACC.save(u2.uid,od)).catch(async e=>{
     admMsg("Il server ha rifiutato il comando ("+((e&&e.code)||"errore")+"). Quasi sempre vuol dire che le regole Firestore pubblicate non sono quelle nuove: ripubblicale dal README e riprova.");
@@ -2421,7 +2421,7 @@ function profRender(){
 }
 const WELCOME=100, NAME_RE=/^[A-Za-z0-9_.-]{3,14}$/, ADMIN_EMAIL="caielliandrea@gmail.com";
 let cloudNC=0, cloudClaimed=false, nameConfirm="", cloudHasFounder=false, rulesNew=true, xpOK;
-const BUILD="2026-12-18.3";
+const BUILD="2026-12-19.1";
 function applyCloud(c){
   SAVE.bio=String(c.bio||"").slice(0,120); SAVE.av=(typeof c.avatar==="string"&&c.avatar.startsWith("data:image/"))?c.avatar:"";
   SAVE.pts=c.pts|0; SAVE.owned=(Array.isArray(c.owned)?c.owned:[]).filter(id=>SK[id]); if(!SAVE.owned.includes("classic"))SAVE.owned.push("classic");
