@@ -2357,7 +2357,11 @@ function adminOp(f){
   Object.assign(SAVE,f); persist();
   if(!rulesNew){admMsg("Aggiorna le regole Firebase (README): senza, il server non accetta i comandi del fondatore.");return false;}
   const od={op:"admin",pts:SAVE.pts,owned:SAVE.owned.slice(),eq:SAVE.eq,best:SAVE.best}; if("xp" in f) od.xp=SAVE.xp|0;
-  cloudOp(od);
+  od.rev=SAVE.rev|0; const u2=ACC.user;
+  cloudQ=cloudQ.then(()=>ACC.save(u2.uid,od)).catch(async e=>{
+    admMsg("Il server ha rifiutato il comando ("+((e&&e.code)||"errore")+"). Quasi sempre vuol dire che le regole Firestore pubblicate non sono quelle nuove: ripubblicale dal README e riprova.");
+    await cloudResync(u2,e,true);
+  });
   return true;
 }
 function adminEmail(){const u=ACC.user;return !!(u&&String(u.email||"").toLowerCase()===ADMIN_EMAIL);}
