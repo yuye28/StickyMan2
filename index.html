@@ -47,6 +47,20 @@ li.pl .dot{width:14px;height:14px;border-radius:50%;border:2px solid var(--ink);
 li.pl .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 li.pl .tm{font-variant-numeric:tabular-nums;color:var(--ink2)}
 li.pl.me{border-color:var(--ink)}
+.credit a{color:inherit;text-decoration:underline;cursor:pointer}
+.tuts svg{width:100%;height:auto;max-height:170px;background:var(--soft);border-radius:14px;display:block}
+.tuts h3{font-family:var(--font-display);font-weight:400;font-size:1.15rem;margin:12px 0 4px;color:var(--accent)}
+.tutdots{display:flex;gap:8px;justify-content:center;margin-top:6px}
+.tutdots i{width:9px;height:9px;border-radius:50%;background:var(--line)}
+.tutdots i.on{background:var(--accent)}
+.swing{transform-origin:120px 14px;animation:tswing 1.7s ease-in-out infinite alternate}
+@keyframes tswing{from{transform:rotate(-38deg)}to{transform:rotate(38deg)}}
+.flyx{animation:tflyx 2.2s linear infinite}.flyy{animation:tflyy 2.2s infinite}
+@keyframes tflyx{from{transform:translateX(30px)}to{transform:translateX(210px)}}
+@keyframes tflyy{0%{transform:translateY(100px);animation-timing-function:ease-out}50%{transform:translateY(36px);animation-timing-function:ease-in}100%{transform:translateY(100px)}}
+.orbit{transform-origin:120px 75px;animation:torb 1.6s linear infinite}
+@keyframes torb{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.swing,.flyx,.flyy,.orbit{animation:none}}
 .mini{padding:6px 12px;font-size:.85rem;flex:none}
 .sech{font-family:var(--font-display);font-weight:400;font-size:1.05rem;margin:16px 0 0;color:var(--accent)}
 label.chk{display:flex;gap:10px;align-items:center;text-transform:none;letter-spacing:0;font-size:.9rem;cursor:pointer}
@@ -226,7 +240,7 @@ li.pl.me{background:linear-gradient(90deg,#fff3c4,#fff);border-color:#e0a000}
     <p class="hint" id="accInfo" style="margin:8px 0 0"></p>
     <div class="row" id="admRow" hidden><button id="openAdmin">Pannello fondatore</button></div>
     <p class="hint" style="margin:6px 0 0;font-size:.72rem;opacity:.7" id="verTxt"></p>
-    <p class="credit">Fatto da Yuye</p>
+    <p class="credit">Fatto da Yuye · <a href="#" id="howLink">Come si gioca</a> · <a href="privacy.html" target="_blank" rel="noopener">Privacy</a></p>
   </div>
 </div>
 
@@ -278,6 +292,41 @@ li.pl.me{background:linear-gradient(90deg,#fff3c4,#fff);border-color:#e0a000}
   </div>
 </div>
 
+<div class="ov" id="tut" hidden>
+  <div class="card">
+    <div class="shophead"><h2 style="margin:0" id="tutTitle">Come si gioca</h2><button id="tutSkip" class="mini">Salta</button></div>
+    <div class="tuts ts">
+      <svg viewBox="0 0 240 150" role="img" aria-label="Il personaggio dondola appeso alla ragnatela">
+        <rect x="0" y="0" width="240" height="14" fill="#6b5fb5"/>
+        <g class="swing"><line x1="120" y1="14" x2="120" y2="96" stroke="#1c1446" stroke-width="2"/>
+          <circle cx="120" cy="108" r="11" fill="#fff" stroke="#1c1446" stroke-width="3"/><line x1="120" y1="119" x2="120" y2="136" stroke="#1c1446" stroke-width="3"/></g>
+        <circle cx="120" cy="14" r="5" fill="#ff5a5f"/>
+      </svg>
+      <h3>1. Tieni premuto</h3>
+      <p>Tocca e tieni premuto lo schermo (o la barra spaziatrice): lanci la ragnatela sul soffitto e ti dondoli.</p>
+    </div>
+    <div class="tuts ts" hidden>
+      <svg viewBox="0 0 240 150" role="img" aria-label="Il personaggio vola lasciando la ragnatela">
+        <rect x="0" y="0" width="240" height="14" fill="#6b5fb5"/>
+        <g class="flyx"><g class="flyy"><circle cx="0" cy="0" r="11" fill="#fff" stroke="#1c1446" stroke-width="3"/><line x1="0" y1="11" x2="0" y2="28" stroke="#1c1446" stroke-width="3"/></g></g>
+      </svg>
+      <h3>2. Lascia per volare</h3>
+      <p>Quando lasci, voli in avanti e fai la capriola. Lascia al momento giusto, nel punto più alto dell'oscillazione, per andare più veloce e più lontano.</p>
+    </div>
+    <div class="tuts ts" hidden>
+      <svg viewBox="0 0 240 150" role="img" aria-label="Il personaggio gira attorno a un perno a mezz'aria">
+        <circle cx="120" cy="75" r="44" fill="none" stroke="#ddd8f7" stroke-width="2" stroke-dasharray="4 5"/>
+        <g class="orbit"><line x1="120" y1="75" x2="120" y2="116" stroke="#1c1446" stroke-width="2"/><circle cx="120" cy="124" r="10" fill="#fff" stroke="#1c1446" stroke-width="3"/></g>
+        <circle cx="120" cy="75" r="9" fill="#ff5a5f" stroke="#1c1446" stroke-width="3"/>
+      </svg>
+      <h3>3. Perni e corda corta</h3>
+      <p>I perni a mezz'aria ti fanno girare sempre più veloce. Se tieni premuto a lungo la corda si accorcia. Evita seghe, laser e mine, e arriva per primo al traguardo. In modalità fuga scappa da chi ti insegue.</p>
+    </div>
+    <div class="tutdots" id="tutDots"><i></i><i></i><i></i></div>
+    <div class="row" style="margin-top:12px"><button id="tutPrev">Indietro</button><button class="primary" id="tutNext">Avanti</button></div>
+  </div>
+</div>
+
 <div class="ov" id="settings" hidden>
   <div class="card">
     <div class="shophead"><h2 style="margin:0">Impostazioni</h2><button id="setBack2" class="mini">Indietro</button></div>
@@ -294,7 +343,8 @@ li.pl.me{background:linear-gradient(90deg,#fff3c4,#fff);border-color:#e0a000}
     <input type="range" id="setSfx" min="0" max="100" step="5" value="100">
     <label for="setMus">Volume musica: <span id="setMusV">100%</span></label>
     <input type="range" id="setMus" min="0" max="100" step="5" value="100">
-    <div class="row" style="margin-top:14px"><button id="setReset">Ripristina</button><button class="primary" id="setBack">Fatto</button></div>
+    <div class="row" style="margin-top:14px"><button id="setTut">Rivedi il tutorial</button></div>
+    <div class="row" style="margin-top:10px"><button id="setReset">Ripristina</button><button class="primary" id="setBack">Fatto</button></div>
   </div>
 </div>
 
@@ -380,6 +430,14 @@ li.pl.me{background:linear-gradient(90deg,#fff3c4,#fff);border-color:#e0a000}
       <textarea id="profBio" maxlength="120" rows="3" placeholder="Scrivi qualcosa su di te"></textarea>
       <div class="row" style="margin-top:12px"><button class="primary" id="profSave">Salva profilo</button></div>
       <div class="row" style="margin-top:10px"><button id="accLogout">Esci dall'account</button></div>
+      <div class="row" style="margin-top:10px"><button id="accDelAsk" class="mini">Elimina account</button></div>
+      <div id="accDelBox" hidden>
+        <p class="hint" style="margin-top:10px">Verranno cancellati per sempre punti, skin, livello, record, nome utente e profilo. Non si può annullare.</p>
+        <label for="accDelPass">Conferma con la tua password</label>
+        <input type="password" id="accDelPass" autocomplete="current-password">
+        <div class="row" style="margin-top:8px"><button id="accDelNo">Annulla</button><button class="primary" id="accDelGo">Elimina per sempre</button></div>
+      </div>
+      <p class="hint" style="margin:12px 0 0"><a href="privacy.html" target="_blank" rel="noopener">Informativa sulla privacy</a></p>
     </div>
     <div class="msg" id="accMsg"></div>
     <div class="row" style="margin-top:12px"><button id="accBack">Indietro</button></div>
@@ -1553,9 +1611,29 @@ refreshMaps();
 document.querySelectorAll(".lvlseg button").forEach(b=>b.addEventListener("click",()=>{level=+b.dataset.l;applySel();}));
 
 /* ---------- avvio gara ---------- */
-function hideAll(){for(const id of ["menu","lobby","results","shop","chest","settings","account","admin"])$(id).hidden=true}
+function hideAll(){for(const id of ["menu","lobby","results","shop","chest","settings","tut","account","admin"])$(id).hidden=true}
 function pres(o){if(room){try{const r=room.presence(o);if(r&&r.catch)r.catch(()=>{});}catch(e){}}}
+const TUT_KEY="yuye-tut";
+function tutSeen(){try{return localStorage.getItem(TUT_KEY)==="1";}catch(e){return true;}}
+let tutI=0, tutCb=null;
+function tutShow(cb){hideAll();$("tut").hidden=false;tutI=0;tutCb=cb||null;tutRender();}
+function tutRender(){
+  document.querySelectorAll("#tut .ts").forEach((e,i)=>{e.hidden=i!==tutI;});
+  document.querySelectorAll("#tutDots i").forEach((e,i)=>e.classList.toggle("on",i===tutI));
+  $("tutPrev").hidden=tutI===0; $("tutNext").textContent=tutI===2?"Ho capito, si parte!":"Avanti";
+}
+function tutClose(){
+  try{localStorage.setItem(TUT_KEY,"1");}catch(e){}
+  $("tut").hidden=true; const cb=tutCb; tutCb=null;
+  if(cb) cb(); else $("menu").hidden=false;
+}
+$("tutNext").addEventListener("click",()=>{if(tutI<2){tutI++;tutRender();}else tutClose();});
+$("tutPrev").addEventListener("click",()=>{if(tutI>0){tutI--;tutRender();}});
+$("tutSkip").addEventListener("click",tutClose);
+$("howLink").addEventListener("click",e=>{e.preventDefault();tutShow(null);});
+$("setTut").addEventListener("click",()=>tutShow(null));
 function startRace(opts){
+  if((mode==="solo"||mode==="escape")&&!tutSeen()&&!(opts&&opts.tut)){tutShow(()=>startRace(opts));return;}
   if(mapRand&&!(opts&&opts.map!=null)) rollMap();
   audioInit(); raceBots=opts&&opts.nb?opts.nb:0;
   raceMap=opts&&opts.map!=null?opts.map:mapIdx; raceLvl=opts&&opts.lvl?opts.lvl:level;
@@ -2530,7 +2608,7 @@ function profRender(){
 }
 const WELCOME=100, NAME_RE=/^[A-Za-z0-9_.-]{3,14}$/, ADMIN_EMAIL="caielliandrea@gmail.com";
 let cloudNC=0, cloudClaimed=false, nameConfirm="", cloudHasFounder=false, rulesNew=true, xpOK;
-const BUILD="2026-12-19.4";
+const BUILD="2026-12-19.5";
 function applyCloud(c){
   SAVE.bio=String(c.bio||"").slice(0,120); SAVE.av=(typeof c.avatar==="string"&&c.avatar.startsWith("data:image/"))?c.avatar:"";
   SAVE.pts=c.pts|0; SAVE.owned=(Array.isArray(c.owned)?c.owned:[]).filter(id=>SK[id]); if(!SAVE.owned.includes("classic"))SAVE.owned.push("classic");
@@ -2715,6 +2793,21 @@ async function accOutDo(){try{await cloudQ;await ACC.signOut();}catch(e){}accRen
 $("accLogout").addEventListener("click",accOutDo);
 $("accLogout2").addEventListener("click",accOutDo);
 $("verTxt").textContent="Versione "+BUILD;
+$("accDelAsk").addEventListener("click",()=>{$("accDelBox").hidden=false;$("accDelPass").value="";});
+$("accDelNo").addEventListener("click",()=>{$("accDelBox").hidden=true;});
+$("accDelGo").addEventListener("click",async()=>{
+  const u=ACC.user; if(!u||!u.emailVerified) return;
+  const pw=$("accDelPass").value; if(!pw){accMsg("Scrivi la password per confermare.");return;}
+  accMsg("Elimino l'account...",true);
+  try{
+    await cloudQ; await ACC.deleteMe(pw);
+    resetLocal(); SAVE.nick="";SAVE.bio="";SAVE.av="";SAVE.uid=""; persist();
+    $("accDelBox").hidden=true; accRender(); accMsg("Account eliminato. I tuoi dati sono stati cancellati.",true);
+  }catch(e){
+    const c=e&&e.code;
+    accMsg((c==="auth/wrong-password"||c==="auth/invalid-credential")?"Password sbagliata.":"Non sono riuscito a eliminare l'account: "+errText(e)+" (se è un errore di permessi, ripubblica le regole Firestore del README).");
+  }
+});
 
 /* ---------- pannello fondatore ---------- */
 let admT=null;
