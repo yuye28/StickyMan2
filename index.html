@@ -2355,7 +2355,6 @@ function admMsg(t,ok){const m=$("admMsg");m.textContent=t||"";m.style.color=ok?"
 function adminOp(f){
   const u=ACC.user; if(!isAdminUser()||SAVE.uid!==u.uid) return false;
   Object.assign(SAVE,f); persist();
-  if(!rulesNew){admMsg("Aggiorna le regole Firebase (README): senza, il server non accetta i comandi del fondatore.");return false;}
   const od={op:"admin",pts:SAVE.pts,owned:SAVE.owned.slice(),eq:SAVE.eq,best:SAVE.best}; if("xp" in f) od.xp=SAVE.xp|0;
   od.rev=SAVE.rev|0; const u2=ACC.user;
   cloudQ=cloudQ.then(()=>ACC.save(u2.uid,od)).catch(async e=>{
@@ -2433,7 +2432,11 @@ function applyCloud(c){
 }
 function resetLocal(){SAVE.xp=0;SAVE.ch=0;SAVE.pts=0;SAVE.owned=["classic"];SAVE.eq="classic";SAVE.best=0;SAVE.rev=0;}
 function refundPts(){let p=SAVE.pts;for(const id of SAVE.owned)p+=(SK[id]?SK[id].price:0);return p;}
-async function probeRules(){try{await ACC.nameOwner("zz.probe");rulesNew=true;}catch(e){rulesNew=!(e&&e.code==="permission-denied");}}
+async function probeRules(){
+  const t=async()=>{try{await ACC.nameOwner("zz.probe");return true;}catch(e){return !(e&&e.code==="permission-denied");}};
+  rulesNew=await t();
+  if(!rulesNew){try{await ACC.user.getIdToken(true);}catch(e){} rulesNew=await t();}
+}
 async function cloudSync(u){
   try{
     await probeRules();
@@ -2500,9 +2503,9 @@ function cloudRace(pts,xp){
   const base=pts>0?{op:"win",pts:SAVE.pts,best:SAVE.best}:null;
   cloudQ=cloudQ.then(async()=>{
     const rev=SAVE.rev|0;
-    if(xpOK!==false&&rulesNew){
+    {
       try{await ACC.save(u.uid,Object.assign({},base||{op:"race"},{xp:SAVE.xp|0,rev}));xpOK=true;return;}
-      catch(e){if(!e||e.code!=="permission-denied")throw e;xpOK=false;}
+      catch(e){if(!e||e.code!=="permission-denied")throw e;}
     }
     if(base) await ACC.save(u.uid,Object.assign({},base,{rev}));
   }).catch(async e=>{await cloudResync(u,e);});
@@ -2510,7 +2513,6 @@ function cloudRace(pts,xp){
 function cloudChest(reward){
   const u=ACC.user;
   if(!u||!u.emailVerified||SAVE.uid!==u.uid){SAVE.pts+=reward;SAVE.ch=(SAVE.ch|0)+1;persist();return true;}
-  if(!rulesNew||xpOK===false) return "Per aprire i forzieri con l'account devi aggiornare le regole Firebase (guida nel README).";
   return new Promise(done=>{
     cloudQ=cloudQ.then(async()=>{
       try{
