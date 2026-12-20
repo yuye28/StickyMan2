@@ -89,6 +89,7 @@ textarea{resize:none;font:inherit}
 .chip{display:inline-block;font-size:.65rem;font-weight:800;padding:1px 7px;border-radius:99px;background:var(--good);color:#fff;margin-left:6px;letter-spacing:.04em}
 .chip.red{background:var(--accent)}
 .admr .row button{padding:6px 8px;font-size:.78rem;flex:1 1 auto}
+#admToast{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:70;max-width:min(92vw,520px);background:#fff;color:var(--ink);border:3px solid var(--accent);border-radius:14px;padding:10px 16px;font-weight:700;box-shadow:0 10px 30px rgba(10,5,50,.5)}
 #amsg{position:fixed;left:50%;top:max(14px,env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:60;max-width:min(92vw,520px);background:#fff;color:var(--ink);border:3px solid var(--accent);border-radius:16px;padding:12px 18px;box-shadow:0 14px 40px rgba(10,5,50,.6);font-weight:800;text-align:center}
 #amsg small{display:block;font-size:.65rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);margin-bottom:4px}
 .admlist{display:flex;flex-direction:column;gap:8px;max-height:34vh;overflow:auto}
@@ -376,6 +377,7 @@ li.pl.me{background:linear-gradient(90deg,#fff3c4,#fff);border-color:#e0a000}
   </div>
 </div>
 
+<div id="admToast" hidden></div>
 <div id="amsg" hidden><small>Messaggio del fondatore</small><span id="amsgT"></span></div>
 <div class="ov" id="admin" hidden>
   <div class="card">
@@ -2576,7 +2578,10 @@ $("again").addEventListener("click",()=>{
 
 /* ---------- fondatore ---------- */
 function isAdminUser(){const u=ACC.user;return !!(u&&u.emailVerified&&String(u.email||"").toLowerCase()===ADMIN_EMAIL);}
-function admMsg(t,ok){const m=$("admMsg");m.textContent=t||"";m.style.color=ok?"var(--good)":"var(--accent)";}
+let admToastT=null;
+function admMsg(t,ok){const m=$("admMsg");m.textContent=t||"";m.style.color=ok?"var(--good)":"var(--accent)";
+  const q=$("admToast"); if(!t){q.hidden=true;return;}
+  q.textContent=t;q.style.borderColor=ok?"var(--good)":"var(--accent)";q.hidden=false;clearTimeout(admToastT);admToastT=setTimeout(()=>{q.hidden=true;},6000);}
 function adminOp(f){
   const u=ACC.user; if(!isAdminUser()||SAVE.uid!==u.uid) return false;
   Object.assign(SAVE,f); persist();
@@ -2646,7 +2651,7 @@ function profRender(){
 }
 const WELCOME=100, NAME_RE=/^[A-Za-z0-9_.-]{3,14}$/, ADMIN_EMAIL="caielliandrea@gmail.com";
 let cloudNC=0, cloudClaimed=false, nameConfirm="", cloudHasFounder=false, rulesNew=true, xpOK;
-const BUILD="2026-12-20.3";
+const BUILD="2026-12-20.4";
 function applyCloud(c){
   SAVE.bio=String(c.bio||"").slice(0,120); SAVE.av=(typeof c.avatar==="string"&&c.avatar.startsWith("data:image/"))?c.avatar:"";
   SAVE.pts=c.pts|0; SAVE.owned=(Array.isArray(c.owned)?c.owned:[]).filter(id=>SK[id]); if(!SAVE.owned.includes("classic"))SAVE.owned.push("classic");
@@ -2955,7 +2960,7 @@ async function admEdit(p,f,okm){
     Object.assign(p,f);
     if("banned" in f&&window.YuyeNet) YuyeNet.ban(p.uid,f.banned);
     admMsg(okm+".",true);admPRender();
-  }catch(e){admMsg("Il server ha rifiutato ("+((e&&e.code)||"errore")+"). Ripubblica le regole Firestore del README (sezione 2).");}
+  }catch(e){admMsg("Rifiutato dal database ("+((e&&e.code)||"errore")+") su "+(p.nick||p.uid)+". Ripubblica le regole Firestore (file regole-firestore.txt): servono quelle nuove con adminx.");}
 }
 async function admSendTo(t,nm){
   const text=$("admText").value.trim(); if(!text){admMsg("Scrivi prima il messaggio nella casella.");return;}
