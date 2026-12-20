@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Stickyman2</title>
 <meta name="description" content="Stickyman2: corsa di stickman a ragnatela. Oscilla, fai le capriole e arriva primo. Fatto da Yuye.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800&family=Permanent+Marker&display=swap">
@@ -15,6 +15,8 @@
   color-scheme:light;
 }
 html,body{height:100%}
+html{touch-action:manipulation;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+button,select,.ov{touch-action:manipulation}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-body);overflow:hidden;position:relative;touch-action:none;user-select:none;-webkit-user-select:none}
 #cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
 .ov{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding-top:56px;padding-bottom:16px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));overflow:auto;z-index:2}
@@ -1613,6 +1615,16 @@ document.querySelectorAll(".lvlseg button").forEach(b=>b.addEventListener("click
 /* ---------- avvio gara ---------- */
 function hideAll(){for(const id of ["menu","lobby","results","shop","chest","settings","tut","account","admin"])$(id).hidden=true}
 function pres(o){if(room){try{const r=room.presence(o);if(r&&r.catch)r.catch(()=>{});}catch(e){}}}
+// niente zoom con doppio tocco o pizzico (Safari lo fa anche con touch-action)
+["gesturestart","gesturechange","gestureend"].forEach(ev=>document.addEventListener(ev,e=>e.preventDefault()));
+document.addEventListener("dblclick",e=>e.preventDefault());
+let lastTE=0;
+document.addEventListener("touchend",e=>{
+  const t=Date.now(); const ctl=e.target.closest&&e.target.closest("button,input,select,textarea,a,label");
+  if(!ctl&&t-lastTE<350) e.preventDefault();
+  lastTE=t;
+},{passive:false});
+document.addEventListener("touchmove",e=>{if(e.touches.length>1)e.preventDefault();},{passive:false});
 const TUT_KEY="yuye-tut";
 function tutSeen(){try{return localStorage.getItem(TUT_KEY)==="1";}catch(e){return true;}}
 let tutI=0, tutCb=null;
@@ -2608,7 +2620,7 @@ function profRender(){
 }
 const WELCOME=100, NAME_RE=/^[A-Za-z0-9_.-]{3,14}$/, ADMIN_EMAIL="caielliandrea@gmail.com";
 let cloudNC=0, cloudClaimed=false, nameConfirm="", cloudHasFounder=false, rulesNew=true, xpOK;
-const BUILD="2026-12-19.5";
+const BUILD="2026-12-20.1";
 function applyCloud(c){
   SAVE.bio=String(c.bio||"").slice(0,120); SAVE.av=(typeof c.avatar==="string"&&c.avatar.startsWith("data:image/"))?c.avatar:"";
   SAVE.pts=c.pts|0; SAVE.owned=(Array.isArray(c.owned)?c.owned:[]).filter(id=>SK[id]); if(!SAVE.owned.includes("classic"))SAVE.owned.push("classic");
