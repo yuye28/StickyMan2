@@ -15,6 +15,8 @@
   color-scheme:light;
 }
 html,body{height:100%}
+*{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea{-webkit-user-select:text;user-select:text}
 html{touch-action:manipulation;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 button,select,.ov{touch-action:manipulation}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-body);overflow:hidden;position:relative;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -81,6 +83,9 @@ li.pl .av{width:28px;height:28px}
 .hint{font-size:.85rem;color:var(--ink2)}
 textarea{resize:none;font:inherit}
 .adh{margin:16px 0 6px;font-size:1rem}
+.rankbox{margin-top:12px;padding:12px;border:2px solid var(--line);border-radius:16px;background:var(--soft);display:flex;flex-direction:column;gap:8px}
+.rkhead{display:flex;gap:12px;align-items:center}
+.rkbadge{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-family:var(--font-display);font-size:1.4rem;color:#fff;background:var(--lg,#9aa)}
 .chip{display:inline-block;font-size:.65rem;font-weight:800;padding:1px 7px;border-radius:99px;background:var(--good);color:#fff;margin-left:6px;letter-spacing:.04em}
 .chip.red{background:var(--accent)}
 .admr .row button{padding:6px 8px;font-size:.78rem;flex:1 1 auto}
@@ -229,6 +234,12 @@ li.pl.me{background:linear-gradient(90deg,#fff3c4,#fff);border-color:#e0a000}
     <hr>
     <h2>Online</h2>
     <div class="row"><button class="primary" id="quickOn" hidden disabled>Partita veloce (trova giocatori)</button></div>
+    <div class="rankbox" id="rankBox" hidden>
+      <div class="rkhead"><span class="rkbadge" id="rkBadge">A</span><div><b id="rkLeague">Argento</b><br><span id="rkElo" class="hint" style="margin:0">1000 Elo</span></div></div>
+      <label class="chk"><input type="checkbox" id="mmChk" checked> Matchmaking: cerca avversari del mio livello</label>
+      <button class="primary" id="rankOn">Gioca classificata</button>
+      <p class="hint" id="rkHint" style="margin:6px 0 0"></p>
+    </div>
     <p class="hint" id="quickInfo" hidden style="margin:6px 0 10px">Ti metto in una gara con altri giocatori. Mappa e difficoltà sono a sorte.</p>
     <div class="row"><button id="mkRoom" disabled>Crea stanza privata</button></div>
     <label for="roomCode">Oppure entra in una stanza con un codice</label>
@@ -337,10 +348,7 @@ li.pl.me{background:linear-gradient(90deg,#fff3c4,#fff);border-color:#e0a000}
     <div class="row"><button id="gfxBtn">Grafica: automatica</button></div>
     <label for="setZoom">Visuale: <span id="setZoomV">100%</span> (più basso = vedi più lontano)</label>
     <input type="range" id="setZoom" min="65" max="115" step="5" value="100">
-    <label class="chk"><input type="checkbox" id="setRot"> Ruota lo schermo in orizzontale (se tieni il telefono in verticale)</label>
     <label class="chk"><input type="checkbox" id="setShake"> Tremolio dello schermo</label>
-    <h3 class="sech">Gioco</h3>
-    <label class="chk"><input type="checkbox" id="setAssist"> Aiuto principianti: ostacoli più perdonanti, il pavimento ti fa rimbalzare e dopo uno schianto riparti protetto</label>
     <h3 class="sech">Audio</h3>
     <label class="chk"><input type="checkbox" id="setSnd"> Audio attivo</label>
     <label for="setSfx">Volume effetti: <span id="setSfxV">100%</span></label>
@@ -454,6 +462,7 @@ li.pl.me{background:linear-gradient(90deg,#fff3c4,#fff);border-color:#e0a000}
     <h2 id="resTitle">Classifica</h2>
     <ol id="resList"></ol>
     <p class="best pts2" id="resPts"></p>
+    <p class="best pts2" id="resElo" hidden></p>
     <div id="resXpBox" hidden><span id="resLv"></span> <span class="hint" id="resXp"></span><div id="resBarW"><div id="resBar"></div></div></div>
     <div class="hint" id="resNote"></div>
     <div class="row" style="margin-top:12px">
@@ -1030,7 +1039,7 @@ const cv=$("cv"), ctx=cv.getContext("2d",{alpha:false});
 let CW=0,CH=0,DPR=1,S=1,zNow=1,shake=0,camY=0,Q=2,vig=null,fAvg=16,lastQ=0;
 let mode="menu", phase="idle";           // phase: idle | count | run | done
 let FD=false, MOD={god:false,boost:false,used:false}, specKey=null;
-let mapRand=false, me=null, bots=[], level=2, mapIdx=0, raceLvl=2, raceMap=0, web=false, parts=[], trails={}, flakes=[], RS=[], PC=[], rewarded=false;
+let rankedQ=0, rankHop=false, mapRand=false, me=null, bots=[], level=2, mapIdx=0, raceLvl=2, raceMap=0, web=false, parts=[], trails={}, flakes=[], RS=[], PC=[], rewarded=false;
 let countT=0, runStart=0, camX=-80, lastNow=0, lastPres=0, resT=0, lastCount=0;
 let quickMode=false, quickT2=0, quickLeft=0;
 let roomCap=null, room=null, usingLobby=false, offPeers=null, roomName="", joinT=0, lastRd=0, myPeer=null, roster=[], rem={}, lateNote=false;
@@ -1084,8 +1093,8 @@ function resize(){
 window.addEventListener("resize",()=>{resize();if(PANO)buildPano(MAP);});
 
 /* ---------- audio (sintetizzato, nessun file) ---------- */
-const SET={zoom:1,rot:false,shake:true,sv:1,mv:1,assist:true};
-try{const j=JSON.parse(localStorage.getItem("yuye-set")||"{}");if(j.zoom>=.6&&j.zoom<=1.2)SET.zoom=j.zoom;SET.rot=!!j.rot;SET.shake=j.shake!==false;SET.assist=j.assist!==false;if(j.sv>=0&&j.sv<=1)SET.sv=j.sv;if(j.mv>=0&&j.mv<=1)SET.mv=j.mv;}catch(e){}
+const SET={zoom:1,rot:false,shake:true,sv:1,mv:1};
+try{const j=JSON.parse(localStorage.getItem("yuye-set")||"{}");if(j.zoom>=.6&&j.zoom<=1.2)SET.zoom=j.zoom;SET.rot=false;SET.shake=j.shake!==false;if(j.sv>=0&&j.sv<=1)SET.sv=j.sv;if(j.mv>=0&&j.mv<=1)SET.mv=j.mv;}catch(e){}
 function saveSet(){try{localStorage.setItem("yuye-set",JSON.stringify(SET))}catch(e){}}
 const A={ctx:null,mute:false,step:0,next:0};
 try{A.mute=localStorage.getItem("yuye-mute")==="1"}catch(e){}
@@ -1628,6 +1637,9 @@ function pres(o){if(room){try{const r=room.presence(o);if(r&&r.catch)r.catch(()=
 // niente zoom con doppio tocco o pizzico (Safari lo fa anche con touch-action)
 ["gesturestart","gesturechange","gestureend"].forEach(ev=>document.addEventListener(ev,e=>e.preventDefault()));
 document.addEventListener("dblclick",e=>e.preventDefault());
+const isTxt=e=>e.target&&e.target.closest&&e.target.closest("input,textarea");
+document.addEventListener("contextmenu",e=>{if(!isTxt(e))e.preventDefault();});   // niente lente / menu quando tieni premuto
+document.addEventListener("selectstart",e=>{if(!isTxt(e))e.preventDefault();});
 let lastTE=0;
 document.addEventListener("touchend",e=>{
   const t=Date.now(); const ctl=e.target.closest&&e.target.closest("button,input,select,textarea,a,label");
@@ -1664,16 +1676,17 @@ function startRace(opts){
   phase="count"; countT=3.2; lastCount=4; camX=-80; resT=0; parts=[]; trails={}; shake=0;
   caught=false;wasDead=false;MOD.used=MOD.god||MOD.boost;
   if(mode==="solo"||mode==="escape"){
-    me=newPlayer(getNick(),"#ff5a5f",null,"me",SAVE.eq);me.assist=SET.assist; bots=mode==="escape"?makeChasers():makeBots(); roster=[];
+    me=newPlayer(getNick(),"#ff5a5f",null,"me",SAVE.eq);me.assist=true; bots=mode==="escape"?makeChasers():makeBots(); roster=[];
   }else{
     const i=Math.max(0,roster.indexOf(myPeer));
-    me=newPlayer(getNick(),COLORS_ROSTER[i%COLORS_ROSTER.length],null,myPeer,SAVE.eq);me.assist=SET.assist; bots=makeBots(Math.max(0,Math.min(7,raceBots|0))); rem={};
+    me=newPlayer(getNick(),COLORS_ROSTER[i%COLORS_ROSTER.length],null,myPeer,SAVE.eq);me.assist=true; bots=makeBots(Math.max(0,Math.min(7,raceBots|0))); rem={};
     pres({st:"count",x:80,y:330,ax:null,f:null,r:0,d:0,sk:SAVE.eq,rd:lastRd});
   }
 }
 const COLORS_ROSTER=["#ff5a5f","#4cc9f0","#80ed99","#ffd166","#f15bb5","#c77dff","#ffffff","#ff9f1c"];
 function toMenu(){
-  leaveRoom(); mode="menu"; phase="idle"; me=null; bots=[]; hideAll(); $("menu").hidden=false; $("menuBtn").hidden=true;
+  if(rankedQ>=9&&mode==="online"&&phase==="run"&&me&&me.fin==null&&window.rankAward) window.rankAward(true);   // abbandono = sconfitta
+  rankedQ=0; leaveRoom(); mode="menu"; phase="idle"; me=null; bots=[]; hideAll(); $("menu").hidden=false; $("menuBtn").hidden=true;
   showBest(); applySel();
 }
 
@@ -1711,19 +1724,20 @@ async function enterRoom(code){
   usingLobby=!r; room=r||roomCap;          // se la stanza privata non è disponibile uso quella comune, filtrata dal codice
   openLobbyUI(room,room.code||code,false);
 }
-async function enterQuick(){
+async function enterQuick(qid){
+  qid=qid|0; if(qid!==rankedQ&&!(qid>=9&&rankedQ>=9)) rankHop=false; rankedQ=qid;
   audioInit();
   if(!roomCap||!roomCap.quick) return;
   setOnMsg("Cerco una partita...");
   let r=null;
-  try{r=await roomCap.quick(level);}catch(e){r=null;}
+  try{r=await roomCap.quick(rankedQ);}catch(e){r=null;}
   if(!r){setOnMsg("Non riesco a collegarmi al server. Riprova tra poco.");return;}
   usingLobby=false; openLobbyUI(r,r.code,true);
 }
 function openLobbyUI(r,code,quick){
   room=r; quickMode=quick; quickT2=0; quickLeft=0; botN=0;
   roomName=code; mode="online"; phase="idle"; joinT=performance.now(); lastRd=0; myPeer=null; roster=[]; rem={}; lateNote=false;
-  pres({code:roomName,nm:getNick(),rd:0,st:"lobby",x:null,y:null,ax:null,f:null,r:0,d:0,sk:SAVE.eq,mp:mapIdx,lv:level,av:SAVE.av||""});
+  pres({code:roomName,nm:getNick(),rd:0,st:"lobby",x:null,y:null,ax:null,f:null,r:0,d:0,sk:SAVE.eq,mp:mapIdx,lv:level,av:SAVE.av||"",el:rankedQ>=9?(SAVE.elo|0)||1000:null});
   offPeers=room.onPeers(onPeers,()=>{});
   hideAll(); $("lobby").hidden=false; $("lobbyCode").textContent=code.toUpperCase(); setOnMsg("");
   $("results").hidden=true;
@@ -1774,12 +1788,12 @@ function renderLobby(){
   const maxB=Math.max(0,COLORS_ROSTER.length-list.length); if(botN>maxB){botN=maxB;pres({nb:botN});}
   $("botCount").textContent=botN; $("botMinus").disabled=botN<=0; $("botPlus").disabled=botN>=maxB;
   const shownB=amHost?botN:((h&&h.presence.nb)|0);
-  $("lobbyTitle").textContent=quickMode?"Partita veloce":"Stanza online";
-  $("lobbyHelp").textContent=quickMode?"Cerco altri giocatori. Mappa e difficoltà vengono scelte a caso quando si parte.":"Fai entrare gli amici con questo codice.";
+  $("lobbyTitle").textContent=quickMode?(rankedQ?"Classificata":"Partita veloce"):"Stanza online";
+  $("lobbyHelp").textContent=quickMode?(rankedQ?(rankHop||rankedQ===9?"Cerco avversari di qualsiasi livello.":"Cerco avversari del tuo livello. Se non ne trovo, allargo la ricerca."):"Cerco altri giocatori. Mappa e difficoltà vengono scelte a caso quando si parte."):"Fai entrare gli amici con questo codice.";
   $("lobbyCode").hidden=quickMode;
-  $("quickBots").hidden=!(quickMode&&list.length<2&&performance.now()-joinT>8000);
+  $("quickBots").hidden=!(quickMode&&!rankedQ&&list.length<2&&performance.now()-joinT>8000);
   const hm=amHost?mapIdx:(h?h.presence.mp|0:0), hl=amHost?level:(h&&LV[h.presence.lv]?h.presence.lv:2);
-  $("lobbyInfo").textContent=quickMode?"Mappa e difficoltà: a sorte":"Mappa: "+MAPS[hm].name+"  ·  "+LV[hl].name+(shownB?"  ·  "+shownB+" bot":"");
+  $("lobbyInfo").textContent=quickMode?(rankedQ?"Classificata · difficoltà Media · mappa a sorte":"Mappa e difficoltà: a sorte"):"Mappa: "+MAPS[hm].name+"  ·  "+LV[hl].name+(shownB?"  ·  "+shownB+" bot":"");
   $("lobbyNote").textContent=!conn?"Connessione in corso...":lateNote?"Gara in corso. Entrerai nella prossima.":
     quickMode?("Giocatori trovati: "+list.length+". "+(quickLeft?"Si parte tra "+quickLeft+" s, ":"Si parte a breve, ")+(list.length<2?"se nessuno arriva giochi contro i bot.":"con 2 bot per completare la gara.")):
     amHost?(list.length<2?"Aspetto gli amici. Puoi partire anche da solo.":"Quando sono tutti dentro, avvia la gara."):"Aspetta che l'host avvii la gara.";
@@ -1791,17 +1805,19 @@ function hostStart(mp,lv,nb){
   const nbots=typeof nb==="number"?nb:Math.min(botN,Math.max(0,COLORS_ROSTER.length-list.length));
   pres({rd:lastRd+1,ro:list.map(p=>p.peer).join(",")+(nbots?",#"+nbots:""),st:"count",mp:(typeof mp==="number"?mp:mapIdx),lv:(typeof lv==="number"?lv:level)});
 }
-const QUICK_WAIT=30000;
+const QUICK_WAIT=30000, RANK_WAIT=20000;
 function quickTick(){
   if(!quickMode||!room||phase!=="idle"||$("lobby").hidden) return;
   const list=peersOf(), n=list.length, now=performance.now(), el=now-joinT;
   const full=n>=COLORS_ROSTER.length;
-  quickLeft=Math.max(0,Math.ceil((QUICK_WAIT-el)/1000));
+  const QW=rankedQ?RANK_WAIT:QUICK_WAIT;
+  quickLeft=Math.max(0,Math.ceil((QW-el)/1000));
   const h=hostPeer(list);
-  if(el>=QUICK_WAIT&&n<2){leaveRoom();mode="solo";startRace();return;}       // nessuno trovato: gara contro i bot
-  if(h&&h.sameTab&&now-joinT>2000&&(el>=QUICK_WAIT&&n>=2||full&&el>4000)){
-    const ok=MAPS.map((m,i)=>i).filter(mapOpen);
-    hostStart(ok[Math.floor(Math.random()*ok.length)],1+Math.floor(Math.random()*3),Math.max(0,Math.min(2,COLORS_ROSTER.length-n)));
+  if(rankedQ>=10&&!rankHop&&n<2&&el>=9000){rankHop=true;leaveRoom();enterQuick(9);return;}   // nessuno del tuo livello: allargo la ricerca
+  if(el>=QW&&n<2){const rk=rankedQ;leaveRoom();mode="solo";startRace();if(rk)setOnMsg("Nessun avversario trovato: partita di allenamento (l'Elo non cambia).");return;}       // nessuno trovato: gara contro i bot
+  if(h&&h.sameTab&&now-joinT>2000&&(el>=QW&&n>=2||full&&el>4000)){
+    const ok=MAPS.map((m,i)=>i).filter(i=>rankedQ?MAP_LV[i]<=3:mapOpen(i));      // in classificata solo mappe che hanno tutti
+    hostStart(ok[Math.floor(Math.random()*ok.length)],rankedQ?2:1+Math.floor(Math.random()*3),Math.max(0,Math.min(2,COLORS_ROSTER.length-n)));
   }
 }
 setInterval(()=>{quickTick();if(room&&phase==="idle"&&!$("lobby").hidden)renderLobby()},700);
@@ -1815,7 +1831,7 @@ function racers(){
     PC.forEach((p,i)=>{
       if(p.sameTab||!p.presence||p.presence.x==null) return;
       const id=p.peer, r=rem[id]||(rem[id]={x:p.presence.x,y:p.presence.y});
-      out.push({key:id,name:p.presence.nm||"Giocatore",col:COLORS_ROSTER[i%COLORS_ROSTER.length],sk:p.presence.sk||"classic",x:r.x,y:r.y,ax:p.presence.ax==null?null:p.presence.ax,rot:p.presence.r||0,f:p.presence.f==null?null:p.presence.f,fd:!!p.presence.fd,inv:false,dead:!!p.presence.d});
+      out.push({hum:true,el:(p.presence.el|0)||1000,key:id,name:p.presence.nm||"Giocatore",col:COLORS_ROSTER[i%COLORS_ROSTER.length],sk:p.presence.sk||"classic",x:r.x,y:r.y,ax:p.presence.ax==null?null:p.presence.ax,rot:p.presence.r||0,f:p.presence.f==null?null:p.presence.f,fd:!!p.presence.fd,inv:false,dead:!!p.presence.d});
     });
     return out;
   }
@@ -1830,7 +1846,7 @@ function racers(){
       if(id===myPeer) return;
       const p=PC.find(q=>q.peer===id); if(!p||p.presence.x==null||(p.presence.rd|0)!==lastRd) return;
       const r=rem[id]||(rem[id]={x:p.presence.x,y:p.presence.y});
-      out.push({key:id,name:p.presence.nm||"Giocatore",col:COLORS_ROSTER[i%COLORS_ROSTER.length],sk:p.presence.sk||"classic",x:r.x,y:r.y,ax:p.presence.ax==null?null:p.presence.ax,rot:p.presence.r||0,f:p.presence.f==null?null:p.presence.f,fd:!!p.presence.fd,inv:false,dead:!!p.presence.d});
+      out.push({hum:true,el:(p.presence.el|0)||1000,key:id,name:p.presence.nm||"Giocatore",col:COLORS_ROSTER[i%COLORS_ROSTER.length],sk:p.presence.sk||"classic",x:r.x,y:r.y,ax:p.presence.ax==null?null:p.presence.ax,rot:p.presence.r||0,f:p.presence.f==null?null:p.presence.f,fd:!!p.presence.fd,inv:false,dead:!!p.presence.d});
     });
   }
   return out;
@@ -1844,6 +1860,7 @@ function ranking(){
 function award(){
   if(rewarded||!me||me.fin==null||MOD.used) return 0;
   rewarded=true;
+  if(window.rankAward) window.rankAward(false);   // l'Elo viaggia nella stessa scrittura dei punti
   const esc=mode==="escape";
   const place=esc?0:RS.filter(r=>!r.me&&r.f!=null&&r.f<me.fin).length;
   const pts=Math.round(LV[raceLvl].pts*(PLACE_MUL[Math.min(place,PLACE_MUL.length-1)]));
@@ -1861,6 +1878,7 @@ let lastXp=0, lastUp=[1,1];
 let lastWon=0;
 function resultsShow(kind){
   $("results").hidden=false; resKey=""; resFirst=true; renderResults(); celebrate(kind);
+  if(!window.rankShow||!window.rankShow()) $("resElo").hidden=true;
   const el=$("resPts"); el.textContent="";
   if(kind==="caught"){el.textContent="Ritenta: la prossima volta scappi!";}
   else{countUp(el,lastWon,900,"+"," punti");setTimeout(()=>{el.textContent="+"+lastWon+" punti  ·  Totale: "+SAVE.pts;},1000);}
@@ -2512,7 +2530,7 @@ window.addEventListener("keyup",e=>{if(e.code==="Space"||e.code==="ArrowUp")web=
 $("goSolo").addEventListener("click",()=>{mode="solo";startRace();});
 $("goEscape").addEventListener("click",()=>{mode="escape";startRace();});
 $("mkRoom").addEventListener("click",()=>enterRoom(genCode()));
-$("quickOn").addEventListener("click",enterQuick);
+$("quickOn").addEventListener("click",()=>enterQuick(0));
 $("quickBots").addEventListener("click",()=>{leaveRoom();mode="solo";startRace();});
 $("joinRoom").addEventListener("click",()=>enterRoom($("roomCode").value));
 $("roomCode").addEventListener("keydown",e=>{if(e.key==="Enter")enterRoom($("roomCode").value)});
@@ -2533,7 +2551,7 @@ $("gfxBtn").addEventListener("click",()=>setGfx(GFX[(GFX.indexOf(gfx)+1)%3]));
 $("gfxBtn").textContent="Grafica: "+GL[gfx];
 function setUI(){
   $("setZoom").value=Math.round(SET.zoom*100);$("setZoomV").textContent=Math.round(SET.zoom*100)+"%";
-  $("setRot").checked=SET.rot;$("setShake").checked=SET.shake;$("setAssist").checked=SET.assist;$("setSnd").checked=!A.mute;
+  $("setShake").checked=SET.shake;$("setSnd").checked=!A.mute;
   $("setSfx").value=Math.round(SET.sv*100);$("setSfxV").textContent=Math.round(SET.sv*100)+"%";
   $("setMus").value=Math.round(SET.mv*100);$("setMusV").textContent=Math.round(SET.mv*100)+"%";
 }
@@ -2542,20 +2560,17 @@ $("openSet").addEventListener("click",()=>{hideAll();$("settings").hidden=false;
 const setClose=()=>{$("settings").hidden=true;$("menu").hidden=false;};
 $("setBack").addEventListener("click",setClose);$("setBack2").addEventListener("click",setClose);
 $("setZoom").addEventListener("input",e=>{SET.zoom=+e.target.value/100;$("setZoomV").textContent=e.target.value+"%";saveSet();});
-$("setRot").addEventListener("change",e=>{SET.rot=e.target.checked;saveSet();window.dispatchEvent(new Event("resize"));});
 $("setShake").addEventListener("change",e=>{SET.shake=e.target.checked;saveSet();});
-$("setAssist").addEventListener("change",e=>{SET.assist=e.target.checked;saveSet();});
 $("setSnd").addEventListener("change",e=>{audioInit();setMute(!e.target.checked);});
 $("setSfx").addEventListener("input",e=>{SET.sv=+e.target.value/100;$("setSfxV").textContent=e.target.value+"%";audioSet();saveSet();});
 $("setMus").addEventListener("input",e=>{SET.mv=+e.target.value/100;$("setMusV").textContent=e.target.value+"%";audioSet();saveSet();});
-$("setReset").addEventListener("click",()=>{SET.zoom=1;SET.rot=false;SET.shake=true;SET.sv=1;SET.mv=1;SET.assist=true;saveSet();audioSet();setMute(false);setGfx("auto");setUI();window.dispatchEvent(new Event("resize"));});
-if(SET.rot) window.dispatchEvent(new Event("resize"));
+$("setReset").addEventListener("click",()=>{SET.zoom=1;SET.shake=true;SET.sv=1;SET.mv=1;saveSet();audioSet();setMute(false);setGfx("auto");setUI();window.dispatchEvent(new Event("resize"));});
 const shopClose=()=>{$("shop").hidden=true;$("menu").hidden=false;showBest();};
 $("shopBack").addEventListener("click",shopClose);$("shopBack2").addEventListener("click",shopClose);
 $("shopQ").addEventListener("input",renderShop);$("shopSort").addEventListener("change",renderShop);$("shopF").addEventListener("change",renderShop);
 $("again").addEventListener("click",()=>{
   if(mode==="solo"||mode==="escape"){$("results").hidden=true;startRace();}
-  else if(quickMode){leaveRoom();$("results").hidden=true;$("menuBtn").hidden=true;enterQuick();}
+  else if(quickMode){const rq=rankedQ>=9&&window.rankQueue?window.rankQueue():0;rankHop=false;leaveRoom();$("results").hidden=true;$("menuBtn").hidden=true;enterQuick(rq);}
   else hostStart();
 });
 
@@ -2631,16 +2646,16 @@ function profRender(){
 }
 const WELCOME=100, NAME_RE=/^[A-Za-z0-9_.-]{3,14}$/, ADMIN_EMAIL="caielliandrea@gmail.com";
 let cloudNC=0, cloudClaimed=false, nameConfirm="", cloudHasFounder=false, rulesNew=true, xpOK;
-const BUILD="2026-12-20.2";
+const BUILD="2026-12-20.3";
 function applyCloud(c){
   SAVE.bio=String(c.bio||"").slice(0,120); SAVE.av=(typeof c.avatar==="string"&&c.avatar.startsWith("data:image/"))?c.avatar:"";
   SAVE.pts=c.pts|0; SAVE.owned=(Array.isArray(c.owned)?c.owned:[]).filter(id=>SK[id]); if(!SAVE.owned.includes("classic"))SAVE.owned.push("classic");
   SAVE.eq=SK[c.eq]&&SAVE.owned.includes(c.eq)?c.eq:"classic"; SAVE.best=+c.best||0;
   cloudNick=String(c.nick||""); if(cloudNick){SAVE.nick=cloudNick.slice(0,14);nick=SAVE.nick;$("nick").value=nick;}
-  SAVE.rev=c.rev|0; cloudNC=c.nickChanges|0; SAVE.xp=c.xp|0; SAVE.ch=c.chests|0; cloudHasFounder=SAVE.owned.includes("founder"); if(c.banned===true) setTimeout(accBanned,0);
+  SAVE.rev=c.rev|0; cloudNC=c.nickChanges|0; SAVE.xp=c.xp|0; SAVE.ch=c.chests|0; SAVE.elo=(c.elo|0)||1000; SAVE.rg=c.rg|0; cloudHasFounder=SAVE.owned.includes("founder"); if(c.banned===true) setTimeout(accBanned,0);
   if(isAdminUser()&&!SAVE.owned.includes("founder")) SAVE.owned.push("founder");
 }
-function resetLocal(){SAVE.xp=0;SAVE.ch=0;SAVE.pts=0;SAVE.owned=["classic"];SAVE.eq="classic";SAVE.best=0;SAVE.rev=0;}
+function resetLocal(){SAVE.elo=1000;SAVE.rg=0;SAVE.xp=0;SAVE.ch=0;SAVE.pts=0;SAVE.owned=["classic"];SAVE.eq="classic";SAVE.best=0;SAVE.rev=0;}
 function refundPts(){let p=SAVE.pts;for(const id of SAVE.owned)p+=(SK[id]?SK[id].price:0);return p;}
 async function probeRules(){
   const t=async()=>{try{await ACC.nameOwner("zz.probe");return true;}catch(e){return !(e&&e.code==="permission-denied");}};
@@ -2714,7 +2729,7 @@ function cloudRace(pts,xp){
   cloudQ=cloudQ.then(async()=>{
     const rev=SAVE.rev|0;
     {
-      try{await ACC.save(u.uid,Object.assign({},base||{op:"race"},{xp:SAVE.xp|0,rev}));xpOK=true;return;}
+      try{await ACC.save(u.uid,Object.assign({},base||{op:"race"},{xp:SAVE.xp|0,rev},(SAVE.rg|0)>0?{elo:SAVE.elo|0,rg:SAVE.rg|0}:{}));xpOK=true;return;}
       catch(e){if(!e||e.code!=="permission-denied")throw e;}
     }
     if(base) await ACC.save(u.uid,Object.assign({},base,{rev}));
@@ -2816,6 +2831,53 @@ async function accOutDo(){try{await cloudQ;await ACC.signOut();}catch(e){}accRen
 $("accLogout").addEventListener("click",accOutDo);
 $("accLogout2").addEventListener("click",accOutDo);
 $("verTxt").textContent="Versione "+BUILD;
+const LEAGUES=[["Ferro","#7d8590",0],["Bronzo","#b9794a",700],["Argento","#9fb3c8",900],["Oro","#f2b705",1100],["Platino","#2ec4b6",1300],["Diamante","#4cc9f0",1500],["Maestro","#c77dff",1700]];
+function leagueOf(e){let t=0;for(let i=0;i<LEAGUES.length;i++) if(e>=LEAGUES[i][2]) t=i;return t;}
+let mmOn=true; try{mmOn=localStorage.getItem("yuye-mm")!=="0";}catch(e){}
+$("mmChk").checked=mmOn;
+$("mmChk").addEventListener("change",e=>{mmOn=e.target.checked;try{localStorage.setItem("yuye-mm",mmOn?"1":"0");}catch(x){}rankRefresh();});
+window.rankQueue=()=>mmOn?10+leagueOf(SAVE.elo|0||1000):9;
+function rankRefresh(){
+  const u=ACC.user, ok=!!(u&&u.emailVerified&&SAVE.uid===u.uid), q=$("quickOn");
+  $("rankBox").hidden=!(ok&&!q.hidden); if($("rankBox").hidden) return;
+  const e=(SAVE.elo|0)||1000, t=leagueOf(e), L=LEAGUES[t], rg=SAVE.rg|0;
+  $("rkBadge").textContent=L[0][0]; $("rkBadge").style.setProperty("--lg",L[1]);
+  $("rkLeague").textContent=L[0]; $("rkElo").textContent=e+" Elo · "+rg+" partite";
+  $("rankOn").disabled=q.disabled;
+  $("rkHint").textContent=rg<5?("Piazzamento: "+rg+"/5 partite. Nelle prime 5 l'Elo cambia di più."):(mmOn?"Se non trovo nessuno del tuo livello allargo la ricerca. Si guadagna Elo solo contro giocatori veri.":"Matchmaking spento: puoi trovare giocatori più forti o più deboli. Si guadagna Elo solo contro giocatori veri.");
+}
+setInterval(rankRefresh,1000);
+$("rankOn").addEventListener("click",()=>{rankHop=false;enterQuick(window.rankQueue());});
+let rkLine="", rkFor=null;
+window.rankShow=()=>{const el=$("resElo");if(rkFor===me&&rkLine){el.textContent=rkLine;el.hidden=false;return true;}return false;};
+function cloudRank(){
+  const u=ACC.user; if(!u||!u.emailVerified||SAVE.uid!==u.uid) return;
+  cloudQ=cloudQ.then(()=>ACC.save(u.uid,{op:"rank",elo:SAVE.elo|0,rg:SAVE.rg|0,rev:SAVE.rev|0})).catch(async e=>{
+    rkLine+=" (non salvato nel cloud: "+((e&&e.code)||"errore")+")"; try{$("resElo").textContent=rkLine;}catch(x){}
+    await cloudResync(u,e,true);
+  });
+}
+window.rankAward=function(forfeit){
+  if(!me||me.rkDone||rankedQ<9||mode!=="online") return;
+  me.rkDone=true; rkFor=me; rkLine="";
+  const list=forfeit?racers():RS; if(forfeit) RS=list;
+  const rk=ranking(), myI=forfeit?rk.length:rk.findIndex(r=>r.me);
+  const opp=rk.filter(r=>r.hum&&!r.me);
+  const u=ACC.user; if(!u||!u.emailVerified||SAVE.uid!==u.uid) return;
+  if(!opp.length){rkLine="Nessun avversario vero: l'Elo non cambia.";return;}
+  const e0=(SAVE.elo|0)||1000, rg=SAVE.rg|0, K=rg<5?48:32;
+  let sum=0;
+  for(const r of opp){
+    const oi=rk.indexOf(r), S=(!forfeit&&myI<oi)?1:0, E=1/(1+Math.pow(10,((r.el||1000)-e0)/400));
+    sum+=S-E;
+  }
+  let d=Math.round(K*sum/opp.length); d=Math.max(-40,Math.min(40,d));
+  const e1=Math.max(0,e0+d);
+  SAVE.elo=e1; SAVE.rg=rg+1; persist(); if(forfeit) cloudRank();
+  const l0=LEAGUES[leagueOf(e0)][0], l1=LEAGUES[leagueOf(e1)][0];
+  rkLine="Elo "+e1+" ("+(d>=0?"+":"")+(e1-e0)+") · "+l1+(l1!==l0?(e1>e0?"  ▲ promosso!":"  ▼ retrocesso"):"");
+  if(forfeit) rkLine="Hai abbandonato: "+rkLine;
+};
 $("accDelAsk").addEventListener("click",()=>{$("accDelBox").hidden=false;$("accDelPass").value="";});
 $("accDelNo").addEventListener("click",()=>{$("accDelBox").hidden=true;});
 $("accDelGo").addEventListener("click",async()=>{

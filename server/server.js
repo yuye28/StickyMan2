@@ -199,6 +199,7 @@ const PRES = {
   nm: STR(14), code: NULLABLE(STR(8)), rd: v => Number.isInteger(v) && v >= 0 && v < 1e9, st: NULLABLE(STR(8)),
   x: NULLABLE(NUM), y: NULLABLE(NUM), ax: NULLABLE(NUM), f: NULLABLE(NUM), r: NULLABLE(NUM), d: NULLABLE(v => v === 0 || v === 1 || v === true || v === false),
   sk: NULLABLE(STR(12)), mp: NULLABLE(v => Number.isInteger(v) && v >= 0 && v < 50), lv: NULLABLE(v => Number.isInteger(v) && v >= 1 && v <= 3),
+  el: NULLABLE(v => Number.isInteger(v) && v >= 0 && v <= 4000),
   ro: NULLABLE(STR(100)), nb: NULLABLE(v => Number.isInteger(v) && v >= 0 && v <= 8), av: NULLABLE(v => typeof v === "string" && (v === "" || (v.length <= 12000 && v.startsWith("data:image/")))),
 };
 function cleanPresence(p) {
@@ -224,7 +225,7 @@ function onText(c, text) {
       enter(c, room); break;
     }
     case "quick": {
-      const lvl = 0;   // una sola coda per tutti: mappa e difficoltà le sceglie a caso chi avvia
+      const lvl = (Number.isInteger(m.lvl) && m.lvl >= 0 && m.lvl < 30) ? m.lvl : 0;   // 0 = partita veloce; 9 = classificata aperta; 10-16 = classificata per lega
       let best = null;
       for (const r of rooms.values()) {
         if (!r.quick || r.lvl !== lvl || r.members.size >= MAX_PLAYERS || now < r.busyUntil) continue;
