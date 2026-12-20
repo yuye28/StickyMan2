@@ -58,7 +58,7 @@
         b.delete(A.db.collection("players").doc(uid)); if(nick) b.delete(A.db.collection(NS).doc(nick.toLowerCase())); return b.commit();})
       .then(function(){return u.delete();});
   };
-  A.listPlayers=function(){return A.db.collection("players").get().then(function(q){var o=[];q.forEach(function(d){var x=d.data();o.push({uid:d.id,nick:x.nick||"",pts:x.pts|0,xp:x.xp|0,owned:x.owned||[],banned:x.banned===true,bio:x.bio||"",upd:x.updated&&x.updated.toMillis?x.updated.toMillis():0});});return o;});};
+  A.listPlayers=function(){return A.db.collection("players").get().then(function(q){var o=[];q.forEach(function(d){var x=d.data();o.push({uid:d.id,nick:x.nick||"",pts:x.pts|0,xp:x.xp|0,owned:x.owned||[],inv:x.inv||{},bx:x.bx||{},banned:x.banned===true,bio:x.bio||"",upd:x.updated&&x.updated.toMillis?x.updated.toMillis():0});});return o;});};
   A.adminSet=function(uid,data){var d=Object.assign({},data,{op:"adminx",updated:firebase.firestore.FieldValue.serverTimestamp()});return A.db.collection("players").doc(uid).set(d,{merge:true});};
   A.save=function(uid,data){var d=Object.assign({},data,{updated:firebase.firestore.FieldValue.serverTimestamp()});return A.db.collection("players").doc(uid).set(d,{merge:true});};
 })();
