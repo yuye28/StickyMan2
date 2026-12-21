@@ -1,0 +1,8 @@
+{
+  "appId": "com.yuye.stickyman2",
+  "appName": "Stickyman2",
+  "webDir": "www",
+  "backgroundColor": "#2a1d7a",
+  "server": { "androidScheme": "https" },
+  "android": { "allowMixedContent": false }
+}

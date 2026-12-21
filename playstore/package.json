@@ -1,0 +1,14 @@
+{
+  "name": "stickyman2-android",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "sync": "node sync.js && npx cap sync android",
+    "open": "npx cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.1.2",
+    "@capacitor/cli": "^6.1.2",
+    "@capacitor/core": "^6.1.2"
+  }
+}
