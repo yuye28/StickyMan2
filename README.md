@@ -30,16 +30,16 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function prices() {
-      return {'classic':0, 'ninja':100, 'robot':150, 'alien':150, 'flame':250, 'gold':400, 'santa':120,
-              'elf':120, 'snowman':160, 'reindeer':180, 'ginger':140, 'capblu':60, 'capverde':60,
-              'cilindro':90, 'marinaio':80, 'punk':100, 'giardiniere':80, 'astronauta':160, 'festa':70,
-              'gattino':90, 'coniglietto':90, 'mago':170, 'pirata':140, 'cuoco':90, 'cowboy':120,
-              'vichingo':150, 'fiorellino':80, 'elica':80, 'dj':110, 'cool':100, 'bandana':70, 'lana':70,
-              'afro':110, 'supereroe':130, 'marziano':120, 'principessa':130, 'incappucciato':100,
-              'germoglio':70, 'fiocco':60, 'professore':100, 'baffone':80, 'stellina':110, 'ghiaccio':120,
-              'magma':150, 'zombie':120, 'fantasma':140, 'vampiro':140, 'samurai':170, 'faraone':160,
-              'scimmietta':100, 'orsetto':110, 'panda':130, 'volpe':110, 'unicorno':160, 'draghetto':170,
-              'neon':150, 'pompiere':120, 'poliziotto':110, 'dottore':110, 'sportivo':90, 'hippie':100};
+      return {'classic':0, 'ninja':120, 'robot':200, 'alien':180, 'flame':300, 'gold':600, 'santa':100,
+              'elf':100, 'snowman':140, 'reindeer':160, 'ginger':120, 'capblu':40, 'capverde':40,
+              'cilindro':80, 'marinaio':70, 'punk':110, 'giardiniere':70, 'astronauta':220, 'festa':60,
+              'gattino':80, 'coniglietto':80, 'mago':240, 'pirata':200, 'cuoco':80, 'cowboy':130,
+              'vichingo':190, 'fiorellino':70, 'elica':90, 'dj':140, 'cool':100, 'bandana':60, 'lana':60,
+              'afro':110, 'supereroe':200, 'marziano':150, 'principessa':170, 'incappucciato':120,
+              'germoglio':60, 'fiocco':50, 'professore':110, 'baffone':70, 'stellina':130, 'ghiaccio':180,
+              'magma':260, 'zombie':150, 'fantasma':210, 'vampiro':230, 'samurai':280, 'faraone':300,
+              'scimmietta':90, 'orsetto':100, 'panda':160, 'volpe':120, 'unicorno':320, 'draghetto':400,
+              'neon':250, 'pompiere':130, 'poliziotto':110, 'dottore':100, 'sportivo':80, 'hippie':90};
     }
     match /usernames/{name} {
       allow get: if request.auth != null && request.auth.token.email_verified == true;
@@ -48,7 +48,9 @@ service cloud.firestore {
         && request.resource.data.uid == request.auth.uid
         && name.matches('^[a-z0-9_.-]{3,14}$')
         && getAfter(/databases/$(database)/documents/players/$(request.auth.uid)).data.nick.lower() == name;
-      allow update, delete: if false;
+      allow update: if false;
+      allow delete: if request.auth != null && request.auth.token.email_verified == true
+        && resource.data.uid == request.auth.uid;
     }
     match /players/{uid} {
       function ok()      { return request.auth != null && request.auth.uid == uid
@@ -59,7 +61,7 @@ service cloud.firestore {
       function only(keys) {
         return n().diff(o()).affectedKeys().hasOnly(keys.concat(['op','rev','updated']));
       }
-      function isAdmin() { return request.auth.token.email == 'caielliandrea@gmail.com'; }
+      function isAdmin() { return request.auth.token.email.lower() == 'caielliandrea@gmail.com'; }
       function nc(d)     { return ('nickChanges' in d) ? d.nickChanges : 0; }
       function nameOk(s) { return s is string && s.matches('^[A-Za-z0-9_.-]{3,14}$'); }
       function claimedNew() {
@@ -74,7 +76,7 @@ service cloud.firestore {
       function xpOf(d)   { return ('xp' in d) ? d.xp : 0; }
       function chOf(d)   { return ('chests' in d) ? d.chests : 0; }
       function lvlOf(x)  { return math.floor((1 + math.sqrt(1 + x / 7.5)) / 2); }
-      function xpStep()  { return n().xp is int && n().xp - xpOf(o()) >= 0 && n().xp - xpOf(o()) <= 150; }
+      function xpStep()  { return n().xp is int && n().xp - xpOf(o()) >= 0 && n().xp - xpOf(o()) <= (bxOf(o(), 'x') > nowMs() ? 300 : 150); }
       function sameNick() { return 'nick' in o() && n().nick == o().nick && nc(n()) == nc(o()); }
       function nickPolicy() {
         return sameNick()
@@ -88,21 +90,101 @@ service cloud.firestore {
           && (!('nick' in n()) || (nameOk(n().nick) && claimedNew()));
       }
       function validWin() {
-        return only(['pts','best','xp']) && n().op == 'win' && n().pts is int
-          && n().pts - o().pts >= 1 && n().pts - o().pts <= 90
+        return only(['pts','best','xp','elo','rg','st']) && eloOk() && stOk() && n().op == 'win' && n().pts is int
+          && n().pts - o().pts >= 1 && n().pts - o().pts <= (bxOf(o(), 'p') > nowMs() ? 180 : 90)
           && request.time > o().updated + duration.value(10, 's')
           && (!('xp' in n()) || xpStep())
           && (n().best == o().best
               || (n().best is int && n().best >= 5000 && (o().best == 0 || n().best < o().best)));
       }
       function validRace() {
-        return only(['xp']) && n().op == 'race' && xpStep() && n().xp - xpOf(o()) >= 1
+        return only(['xp','elo','rg','st']) && eloOk() && stOk() && n().op == 'race' && xpStep() && n().xp - xpOf(o()) >= 1
           && request.time > o().updated + duration.value(10, 's');
       }
+      function cardIds() { return ['p1','p5','p12','p24','x1','x5','x12','x24']; }
+      function gc(m, c)  { return m.get(c, 0); }
+      function invOf(d)  { return ('inv' in d) ? d.inv : {}; }
+      function invSum(m) { return gc(m,'p1')+gc(m,'p5')+gc(m,'p12')+gc(m,'p24')+gc(m,'x1')+gc(m,'x5')+gc(m,'x12')+gc(m,'x24'); }
+      function invUp(m, b)   { return gc(m,'p1') >= gc(b,'p1') && gc(m,'p5') >= gc(b,'p5') && gc(m,'p12') >= gc(b,'p12') && gc(m,'p24') >= gc(b,'p24') && gc(m,'x1') >= gc(b,'x1') && gc(m,'x5') >= gc(b,'x5') && gc(m,'x12') >= gc(b,'x12') && gc(m,'x24') >= gc(b,'x24'); }
+      function invDown(m, b) { return gc(m,'p1') <= gc(b,'p1') && gc(m,'p5') <= gc(b,'p5') && gc(m,'p12') <= gc(b,'p12') && gc(m,'p24') <= gc(b,'p24') && gc(m,'x1') <= gc(b,'x1') && gc(m,'x5') <= gc(b,'x5') && gc(m,'x12') <= gc(b,'x12') && gc(m,'x24') <= gc(b,'x24'); }
+      function bxOf(d, k) { return ('bx' in d) ? d.bx.get(k, 0) : 0; }
+      function nowMs()   { return request.time.toMillis(); }
+      function baseOf(k) { return bxOf(o(), k) > nowMs() ? bxOf(o(), k) : nowMs(); }
+      function bxGood(k, h) {
+        return bxOf(n(), k) >= baseOf(k) + h * 3600000 - 600000 && bxOf(n(), k) <= baseOf(k) + h * 3600000 + 600000;
+      }
+      function used(c) { return gc(invOf(n()), c) == gc(invOf(o()), c) - 1; }
+      function bchOf(d)  { return ('bch' in d) ? d.bch : 0; }
+      function glOf(d)   { return ('gl' in d) ? d.gl : []; }
+      function stOk()    { return !('st' in n()) || (n().st is map && n().st.size() <= 16); }
+      function goals() {
+        return {'r1':[30,10,0], 'r10':[80,40,0], 'r30':[150,80,1], 'r100':[300,200,2], 'w1':[40,20,0], 'w5':[100,50,1], 'w25':[250,150,2], 'w100':[500,400,3], 'p5':[60,30,0], 'p25':[150,100,1], 'e1':[40,20,0], 'e10':[150,80,1], 'c1':[20,10,0], 'c10':[80,40,0], 'c50':[200,100,1], 's3':[40,20,0], 's10':[120,60,1], 's25':[250,120,1], 'l5':[60,0,0], 'l10':[150,0,1], 'l20':[300,0,2], 'k5':[100,60,1], 'k25':[300,200,2], 'm1100':[200,100,1], 'm1300':[400,250,2], 'plat':[1000,0,3]};
+      }
+      function dgoals() {
+        return {'d01':[15,10,0], 'd02':[20,10,0], 'd03':[30,15,0], 'd04':[45,25,0], 'd05':[70,35,0], 'd06':[35,20,0], 'd07':[20,10,0], 'd08':[35,20,0], 'd09':[50,30,0], 'd10':[70,40,1], 'd11':[90,50,1], 'd12':[25,15,0], 'd13':[35,20,0], 'd14':[45,25,0], 'd15':[70,35,1], 'd16':[25,15,0], 'd17':[40,25,0], 'd18':[55,30,0], 'd19':[75,40,1], 'd20':[25,15,0], 'd21':[35,20,0], 'd22':[45,25,0], 'd23':[80,45,1], 'd24':[25,10,0], 'd25':[45,20,0], 'd26':[55,25,0], 'd27':[80,40,1], 'd28':[30,20,0], 'd29':[60,40,0], 'd30':[100,60,1]};
+      }
+      function lastGoal() { return n().gl[n().gl.size() - 1]; }
       function validChest() {
-        return only(['pts','chests']) && n().op == 'chest' && n().chests is int
-          && n().chests == chOf(o()) + 1 && n().chests <= lvlOf(xpOf(o())) - 1
-          && n().pts is int && (n().pts - o().pts == 100 || n().pts - o().pts == 1000);
+        return n().op == 'chest' && n().chests is int && n().chests == chOf(o()) + 1
+          && n().chests <= lvlOf(xpOf(o())) - 1 + bchOf(o()) && n().pts is int
+          && (
+            (n().diff(o()).affectedKeys().hasOnly(['pts','chests','op','rev','updated'])
+              && n().pts - o().pts >= 0 && (n().pts - o().pts <= 100 || n().pts - o().pts == 1000))
+            || (n().diff(o()).affectedKeys().hasOnly(['owned','chests','op','rev','updated'])
+              && n().owned is list && n().owned.size() == o().owned.size() + 1
+              && n().owned[0:n().owned.size() - 1] == o().owned
+              && n().owned[n().owned.size() - 1] in prices()
+              && !(n().owned[n().owned.size() - 1] in o().owned))
+            || (n().diff(o()).affectedKeys().hasOnly(['inv','chests','op','rev','updated'])
+              && n().inv is map && n().inv.keys().hasOnly(cardIds())
+              && invSum(invOf(n())) == invSum(invOf(o())) + 1 && invUp(invOf(n()), invOf(o())))
+          );
+      }
+      function cardInfo() { return {'p1':['p',1], 'p5':['p',5], 'p12':['p',12], 'p24':['p',24], 'x1':['x',1], 'x5':['x',5], 'x12':['x',12], 'x24':['x',24]}; }
+      function otherK(k) { return k == 'p' ? 'x' : 'p'; }
+      function validUse() {
+        return only(['inv','bx','use']) && n().use in cardInfo()
+          && n().inv is map && n().inv.keys().hasOnly(cardIds())
+          && n().bx is map && n().bx.keys().hasOnly(['p','x'])
+          && invSum(invOf(n())) == invSum(invOf(o())) - 1 && invDown(invOf(n()), invOf(o()))
+          && used(n().use)
+          && bxGood(cardInfo()[n().use][0], cardInfo()[n().use][1])
+          && bxOf(n(), otherK(cardInfo()[n().use][0])) == bxOf(o(), otherK(cardInfo()[n().use][0]));
+      }
+      function validGoal() {
+        return only(['pts','xp','bch','gl','owned'])
+          && n().gl is list && n().gl.size() == glOf(o()).size() + 1
+          && n().gl[0:n().gl.size() - 1] == glOf(o())
+          && lastGoal() in goals() && !(lastGoal() in glOf(o()))
+          && n().pts is int && n().xp is int && n().bch is int
+          && n().pts - o().pts == goals()[lastGoal()][0]
+          && n().xp - xpOf(o()) == goals()[lastGoal()][1]
+          && n().bch - bchOf(o()) == goals()[lastGoal()][2]
+          && (lastGoal() == 'plat'
+              ? (lvlOf(xpOf(o())) >= 75 && n().owned is list && n().owned.size() == o().owned.size() + 1
+                 && n().owned[0:n().owned.size() - 1] == o().owned
+                 && n().owned[n().owned.size() - 1] == 'platino')
+              : n().owned == o().owned);
+      }
+      function dayNow() { return math.floor(nowMs() / 86400000); }
+      function dcOf(d)  { return ('dc' in d) ? d.dc : {'d': 0, 'i': []}; }
+      function lastDaily() { return n().dc.i[n().dc.i.size() - 1]; }
+      function validDaily() {
+        return only(['pts','xp','bch','dc'])
+          && n().dc is map && n().dc.keys().hasOnly(['d','i'])
+          && n().dc.d is int && n().dc.i is list
+          && n().dc.d >= dayNow() - 1 && n().dc.d <= dayNow() + 1
+          && n().dc.i.size() >= 1 && n().dc.i.size() <= 3
+          && lastDaily() in dgoals()
+          && (dcOf(o()).d == n().dc.d
+              ? (n().dc.i.size() == dcOf(o()).i.size() + 1
+                 && n().dc.i[0:n().dc.i.size() - 1] == dcOf(o()).i
+                 && !(lastDaily() in dcOf(o()).i))
+              : (n().dc.d > dcOf(o()).d && n().dc.i.size() == 1))
+          && n().pts is int && n().xp is int && n().bch is int
+          && n().pts - o().pts == dgoals()[lastDaily()][0]
+          && n().xp - xpOf(o()) == dgoals()[lastDaily()][1]
+          && n().bch - bchOf(o()) == dgoals()[lastDaily()][2];
       }
       function validBuy() {
         return only(['pts','owned','eq','bought']) && n().op == 'buy'
@@ -123,18 +205,33 @@ service cloud.firestore {
       function validClaim() {
         return only(['nick']) && n().op == 'claim' && 'nick' in o() && n().nick == o().nick && claimedNew();
       }
-      function validAdmin() {
-        return isAdmin() && only(['pts','owned','eq','best','xp']) && n().op == 'admin'
-          && (!('xp' in n()) || (n().xp is int && n().xp >= 0 && n().xp <= 1000000))
-          && n().pts is int && n().pts >= 0 && n().pts <= 1000000
-          && n().owned is list && n().owned.hasAll(o().owned) && n().eq in n().owned
-          && n().best is int && n().best >= 0;
+      function notBanned() { return !('banned' in o()) || o().banned != true; }
+      function eloOf(d)  { return ('elo' in d) ? d.elo : 1000; }
+      function rgOf(d)   { return ('rg' in d) ? d.rg : 0; }
+      function eloOk() {
+        return !('elo' in n()) || (n().elo is int && n().elo >= 0 && n().elo <= 4000
+          && n().elo - eloOf(o()) <= 40 && eloOf(o()) - n().elo <= 40
+          && n().rg is int && n().rg - rgOf(o()) >= 0 && n().rg - rgOf(o()) <= 1);
       }
-
-      allow read:   if ok();
+      function validRank() {
+        return only(['elo','rg']) && n().op == 'rank'
+          && n().elo is int && n().elo >= 0 && n().elo <= 4000
+          && n().elo - eloOf(o()) <= 40 && eloOf(o()) - n().elo <= 40
+          && n().rg is int && n().rg == rgOf(o()) + 1
+          && request.time > o().updated + duration.value(10, 's');
+      }
+      allow read:   if ok() || (request.auth != null && request.auth.token.email_verified == true && isAdmin());
       allow create: if ok() && stamped() && validInit();
-      allow update: if ok() && stamped()
-                    && (validWin() || validRace() || validChest() || validBuy() || validEquip() || validProfile() || validClaim() || validAdmin());
+      allow delete: if ok() && notBanned();
+      allow update: if request.auth != null && request.auth.token.email_verified == true && isAdmin() && stamped()
+                    && n().diff(o()).affectedKeys().hasOnly(['pts','owned','eq','best','xp','banned','inv','bx','op','rev','updated']);
+      allow update: if ok() && stamped() && notBanned()
+                    && ((n().op == 'win' && validWin()) || (n().op == 'race' && validRace())
+                        || (n().op == 'chest' && validChest()) || (n().op == 'use' && validUse())
+                        || (n().op == 'goal' && validGoal()) || (n().op == 'daily' && validDaily())
+                        || (n().op == 'buy' && validBuy()) || (n().op == 'equip' && validEquip())
+                        || (n().op == 'profile' && validProfile()) || (n().op == 'claim' && validClaim())
+                        || (n().op == 'rank' && validRank()));
     }
   }
 }
