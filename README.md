@@ -143,24 +143,27 @@ service cloud.firestore {
       function cardInfo() { return {'p1':['p',1], 'p5':['p',5], 'p12':['p',12], 'p24':['p',24], 'x1':['x',1], 'x5':['x',5], 'x12':['x',12], 'x24':['x',24]}; }
       function otherK(k) { return k == 'p' ? 'x' : 'p'; }
       function validUse() {
-        return only(['inv','bx','use']) && n().use in cardInfo()
+        let ci = cardInfo()[n().use];
+        return only(['inv','bx','use'])
           && n().inv is map && n().inv.keys().hasOnly(cardIds())
           && n().bx is map && n().bx.keys().hasOnly(['p','x'])
           && invSum(invOf(n())) == invSum(invOf(o())) - 1 && invDown(invOf(n()), invOf(o()))
           && used(n().use)
-          && bxGood(cardInfo()[n().use][0], cardInfo()[n().use][1])
-          && bxOf(n(), otherK(cardInfo()[n().use][0])) == bxOf(o(), otherK(cardInfo()[n().use][0]));
+          && bxGood(ci[0], ci[1])
+          && bxOf(n(), otherK(ci[0])) == bxOf(o(), otherK(ci[0]));
       }
       function validGoal() {
+        let g = lastGoal();
+        let r = goals()[g];
         return only(['pts','xp','bch','gl','owned'])
           && n().gl is list && n().gl.size() == glOf(o()).size() + 1
           && n().gl[0:n().gl.size() - 1] == glOf(o())
-          && lastGoal() in goals() && !(lastGoal() in glOf(o()))
+          && !(g in glOf(o()))
           && n().pts is int && n().xp is int && n().bch is int
-          && n().pts - o().pts == goals()[lastGoal()][0]
-          && n().xp - xpOf(o()) == goals()[lastGoal()][1]
-          && n().bch - bchOf(o()) == goals()[lastGoal()][2]
-          && (lastGoal() == 'plat'
+          && n().pts - o().pts == r[0]
+          && n().xp - xpOf(o()) == r[1]
+          && n().bch - bchOf(o()) == r[2]
+          && (g == 'plat'
               ? (lvlOf(xpOf(o())) >= 75 && n().owned is list && n().owned.size() == o().owned.size() + 1
                  && n().owned[0:n().owned.size() - 1] == o().owned
                  && n().owned[n().owned.size() - 1] == 'platino')
@@ -170,21 +173,22 @@ service cloud.firestore {
       function dcOf(d)  { return ('dc' in d) ? d.dc : {'d': 0, 'i': []}; }
       function lastDaily() { return n().dc.i[n().dc.i.size() - 1]; }
       function validDaily() {
+        let g = lastDaily();
+        let r = dgoals()[g];
         return only(['pts','xp','bch','dc'])
           && n().dc is map && n().dc.keys().hasOnly(['d','i'])
           && n().dc.d is int && n().dc.i is list
           && n().dc.d >= dayNow() - 1 && n().dc.d <= dayNow() + 1
           && n().dc.i.size() >= 1 && n().dc.i.size() <= 3
-          && lastDaily() in dgoals()
           && (dcOf(o()).d == n().dc.d
               ? (n().dc.i.size() == dcOf(o()).i.size() + 1
                  && n().dc.i[0:n().dc.i.size() - 1] == dcOf(o()).i
-                 && !(lastDaily() in dcOf(o()).i))
+                 && !(g in dcOf(o()).i))
               : (n().dc.d > dcOf(o()).d && n().dc.i.size() == 1))
           && n().pts is int && n().xp is int && n().bch is int
-          && n().pts - o().pts == dgoals()[lastDaily()][0]
-          && n().xp - xpOf(o()) == dgoals()[lastDaily()][1]
-          && n().bch - bchOf(o()) == dgoals()[lastDaily()][2];
+          && n().pts - o().pts == r[0]
+          && n().xp - xpOf(o()) == r[1]
+          && n().bch - bchOf(o()) == r[2];
       }
       function validBuy() {
         return only(['pts','owned','eq','bought']) && n().op == 'buy'
