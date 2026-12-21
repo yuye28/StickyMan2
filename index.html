@@ -2861,7 +2861,7 @@ function profRender(){
 }
 const WELCOME=100, NAME_RE=/^[A-Za-z0-9_.-]{3,14}$/, ADMIN_EMAIL="caielliandrea@gmail.com";
 let cloudNC=0, cloudClaimed=false, nameConfirm="", cloudHasFounder=false, rulesNew=true, xpOK;
-const BUILD="2026-12-21.1";
+const BUILD="2026-12-21.2";
 function applyCloud(c){
   SAVE.bio=String(c.bio||"").slice(0,120); SAVE.av=(typeof c.avatar==="string"&&c.avatar.startsWith("data:image/"))?c.avatar:"";
   SAVE.pts=c.pts|0; SAVE.owned=(Array.isArray(c.owned)?c.owned:[]).filter(id=>SK[id]); if(!SAVE.owned.includes("classic"))SAVE.owned.push("classic");
@@ -2908,7 +2908,10 @@ async function cloudSync(u){
     persistLocal(); showBest(); accRender(); adminSetup();
     if(!rulesNew) $("accInfo").textContent="Le regole Firebase non sono aggiornate (guida nel README): nomi unici, esperienza nel cloud, forzieri e fondatore non funzionano finché non le pubblichi.";
     if(!$("account").hidden) accMsg(note||"Progressi sincronizzati.",true);
-  }catch(e){ if(!$("account").hidden) accMsg("Non riesco a sincronizzare: "+errText(e)); }
+  }catch(e){
+    if(!$("account").hidden) accMsg("Non riesco a sincronizzare: "+errText(e));
+    try{const q=$("admToast");q.textContent="Account non caricato ("+((e&&e.code)||"errore")+")."+((e&&e.code==="permission-denied")?" Le regole Firestore pubblicate non sono quelle nuove: ripubblica regole-firestore.txt.":" Controlla la connessione e riprova.");q.hidden=false;setTimeout(()=>{q.hidden=true;},20000);}catch(x){}
+  }
 }
 function cloudBuy(sk){
   const u=ACC.user; if(!u||!u.emailVerified||SAVE.uid!==u.uid) return false;
