@@ -389,6 +389,8 @@ li.pl.me{background:linear-gradient(90deg,#fff3c4,#fff);border-color:#e0a000}
     <label for="setMus">Volume musica: <span id="setMusV">100%</span></label>
     <input type="range" id="setMus" min="0" max="100" step="5" value="100">
     <div class="row" style="margin-top:14px"><button id="setTut">Rivedi il tutorial</button></div>
+    <div class="row" id="chkRow" style="margin-top:10px" hidden><button id="chkRules">Controlla regole del server</button></div>
+    <p class="msg" id="chkMsg"></p>
     <div class="row" style="margin-top:10px"><button id="setReset">Ripristina</button><button class="primary" id="setBack">Fatto</button></div>
   </div>
 </div>
@@ -2861,7 +2863,7 @@ function profRender(){
 }
 const WELCOME=100, NAME_RE=/^[A-Za-z0-9_.-]{3,14}$/, ADMIN_EMAIL="caielliandrea@gmail.com";
 let cloudNC=0, cloudClaimed=false, nameConfirm="", cloudHasFounder=false, rulesNew=true, xpOK;
-const BUILD="2026-12-21.2";
+const BUILD="2026-12-21.3";
 function applyCloud(c){
   SAVE.bio=String(c.bio||"").slice(0,120); SAVE.av=(typeof c.avatar==="string"&&c.avatar.startsWith("data:image/"))?c.avatar:"";
   SAVE.pts=c.pts|0; SAVE.owned=(Array.isArray(c.owned)?c.owned:[]).filter(id=>SK[id]); if(!SAVE.owned.includes("classic"))SAVE.owned.push("classic");
@@ -2987,6 +2989,14 @@ function cloudUse(c){
     });
   });
 }
+$("chkRow").hidden=false;
+$("chkRules").addEventListener("click",async()=>{
+  const m=$("chkMsg"),u=ACC.user; m.style.color="var(--ink)";
+  if(!u||!u.emailVerified||SAVE.uid!==u.uid){m.textContent="Accedi prima al tuo account.";return;}
+  m.textContent="Controllo...";
+  try{await ACC.save(u.uid,{op:"probe",pr:1,rev:SAVE.rev|0});m.style.color="var(--good)";m.textContent="Regole nuove attive: obiettivi, forzieri e carte dovrebbero funzionare.";}
+  catch(e){m.style.color="var(--accent)";m.textContent="Regole nuove NON attive ("+((e&&e.code)||"errore")+"). Ripubblica il file regole-firestore.txt su Firebase, poi riprova.";}
+});
 function cloudDaily(g){
   const u=ACC.user;
   if(!u||!u.emailVerified||SAVE.uid!==u.uid){dailyApply(g);return true;}
@@ -2996,7 +3006,7 @@ function cloudDaily(g){
         const dn=dayNum(),dc=SAVE.dc||{},ids=(dc.d===dn?dc.i:[]).concat([g.id]);
         await ACC.save(u.uid,{op:"daily",pts:SAVE.pts+g.p,xp:(SAVE.xp|0)+g.x,bch:(SAVE.bch|0)+g.c,dc:{d:dn,i:ids},rev:SAVE.rev|0});
         dailyApply(g);done(true);
-      }catch(e){await cloudResync(u,e,true);done("Il server non ha accettato l'obiettivo ("+errText(e)+"). Riprova tra qualche secondo.");}
+      }catch(e){await cloudResync(u,e,true);done("Il server non ha accettato l'obiettivo ("+errText(e)+"). Apri Impostazioni e premi Controlla regole del server.");}
     });
   });
 }
@@ -3009,7 +3019,7 @@ function cloudGoal(g){
         const gd={op:"goal",pts:SAVE.pts+g.p,xp:(SAVE.xp|0)+g.x,bch:(SAVE.bch|0)+g.c,gl:(SAVE.gl||[]).concat([g.id]),rev:SAVE.rev|0}; if(g.sk) gd.owned=SAVE.owned.concat([g.sk]);
         await ACC.save(u.uid,gd);
         goalApply(g);done(true);
-      }catch(e){await cloudResync(u,e,true);done("Il server non ha accettato l'obiettivo ("+errText(e)+"). Riprova tra qualche secondo.");}
+      }catch(e){await cloudResync(u,e,true);done("Il server non ha accettato l'obiettivo ("+errText(e)+"). Apri Impostazioni e premi Controlla regole del server.");}
     });
   });
 }      // con l'account il nome si cambia solo dal profilo (unico, una sola volta)
