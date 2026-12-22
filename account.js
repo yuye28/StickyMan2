@@ -14,7 +14,10 @@
     return Promise.all([load(base+"firebase-app-compat.js"),load(base+"firebase-auth-compat.js"),load(base+"firebase-firestore-compat.js")])
       .then(function(){
         firebase.initializeApp(cfg);
-        A.auth=firebase.auth(); A.db=firebase.firestore(); A.ready=true;
+        A.auth=firebase.auth(); A.db=firebase.firestore();
+        // su iPhone/iPad il canale di Firestore a volte resta appeso: uso il collegamento piu' semplice
+        try{ if(/iP(hone|ad|od)/.test(navigator.userAgent)) A.db.settings({experimentalForceLongPolling:true,merge:true}); }catch(e){}
+        A.ready=true;
         try{ if(navigator.storage&&navigator.storage.persist) navigator.storage.persist(); }catch(e){}
         var first=true;
         A.auth.onAuthStateChanged(function(u){
@@ -35,7 +38,41 @@
   A.signOut=function(){try{localStorage.removeItem("yuye-rem");}catch(e){} return A.auth.signOut();};
   A.token=function(){var u=A.auth&&A.auth.currentUser; return u?u.getIdToken():Promise.resolve(null);};
   var NS="usernames";
-  A.nameOwner=function(n){return A.db.collection(NS).doc(String(n).toLowerCase()).get().then(function(d){return d.exists?String(d.data().uid):null;});};
+  // lettura con riserva: se l'SDK non risponde in 6 secondi, leggo lo stesso documento con una richiesta normale
+  function dec(v){
+    if("integerValue" in v) return Number(v.integerValue);
+    if("doubleValue" in v) return v.doubleValue;
+    if("booleanValue" in v) return v.booleanValue;
+    if("stringValue" in v) return v.stringValue;
+    if("timestampValue" in v) return v.timestampValue;
+    if("arrayValue" in v) return (v.arrayValue.values||[]).map(dec);
+    if("mapValue" in v) return decAll(v.mapValue.fields||{});
+    return null;
+  }
+  function decAll(f){var o={};for(var k in f) o[k]=dec(f[k]);return o;}
+  function fail(code){var e=new Error(code);e.code=code;return e;}
+  function rest(col,id){
+    var u=A.auth.currentUser;
+    return (u?u.getIdToken():Promise.resolve(null)).then(function(tk){
+      var url="https://firestore.googleapis.com/v1/projects/"+cfg.projectId+"/databases/(default)/documents/"+col+"/"+encodeURIComponent(id);
+      return fetch(url,{headers:tk?{Authorization:"Bearer "+tk}:{},cache:"no-store"});
+    }).then(function(r){
+      if(r.status===404) return null;
+      if(!r.ok) throw fail(r.status===403?"permission-denied":r.status===429?"resource-exhausted":"http-"+r.status);
+      return r.json().then(function(j){return decAll(j.fields||{});});
+    });
+  }
+  function read(col,id){
+    return new Promise(function(res,rej){
+      var done=false, bad=0, started=false, first=null;
+      function ok(v){if(!done){done=true;clearTimeout(tm);res(v);}}
+      function ko(e){first=first||e; if(!started){backup();} else if(++bad>=2&&!done){done=true;clearTimeout(tm);rej(first);} }
+      function backup(){ if(started||done) return; started=true; bad=Math.max(bad,first?1:0); rest(col,id).then(ok,function(e){first=first||e; if(++bad>=2&&!done){done=true;rej(first);}}); }
+      var tm=setTimeout(function(){ backup(); setTimeout(function(){ if(!done){done=true;rej(first||fail("timeout"));} },15000); },6000);
+      A.db.collection(col).doc(id).get().then(function(d){ok(d.exists?d.data():null);},ko);
+    });
+  }
+  A.nameOwner=function(n){return read(NS,String(n).toLowerCase()).then(function(d){return d?String(d.uid):null;});};
   // salva il profilo e, se serve, prenota il nome utente nello stesso momento (tutto o niente)
   A.saveNick=function(uid,data,name,claim){
     var ts=firebase.firestore.FieldValue.serverTimestamp(), b=A.db.batch();
@@ -49,7 +86,7 @@
     return u.reload().then(function(){return u.getIdToken(true);}).then(function(){A.user=A.auth.currentUser;fire(A.user);});
   };
   A.reset=function(e){return A.init().then(function(){return A.auth.sendPasswordResetEmail(e);});};
-  A.load=function(uid){return A.db.collection("players").doc(uid).get().then(function(d){return d.exists?d.data():null;});};
+  A.load=function(uid){return read("players",uid);};
   A.deleteMe=function(pw){
     var u=A.auth.currentUser, uid=u.uid;
     return u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email,pw))
