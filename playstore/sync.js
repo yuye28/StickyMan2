@@ -8,6 +8,11 @@ fs.mkdirSync(dst, { recursive: true });
 for (const f of files) {
   const p = path.join(src, f);
   if (!fs.existsSync(p)) { console.error("MANCA: " + f + (f === "config.js" ? "  (serve il tuo config.js con i dati Firebase!)" : "")); if (f === "config.js" || f === "index.html") process.exit(1); continue; }
-  fs.copyFileSync(p, path.join(dst, f));
+  if (f === "index.html" || f === "privacy.html") {
+    // nell'app Android NON va caricato AdSense (vietato): lo tolgo dalla copia
+    let h = fs.readFileSync(p, "utf8");
+    h = h.replace(/<script async src="https:\/\/pagead2\.googlesyndication\.com[^>]*>\s*<\/script>\s*/g, "");
+    fs.writeFileSync(path.join(dst, f), h);
+  } else fs.copyFileSync(p, path.join(dst, f));
   console.log("ok", f);
 }
