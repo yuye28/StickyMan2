@@ -2931,7 +2931,7 @@ function admMsg(t,ok){const m=$("admMsg");m.textContent=t||"";m.style.color=ok?"
   const q=$("admToast"); if(!t){q.hidden=true;return;}
   q.textContent=t;q.style.borderColor=ok?"var(--good)":"var(--accent)";q.hidden=false;clearTimeout(admToastT);admToastT=setTimeout(()=>{q.hidden=true;},6000);}
 function adminOp(f){
-  const u=ACC.user; if(!isAdminUser()||SAVE.uid!==u.uid) return false;
+  const u=ACC.user; if(!isAdminUser()||SAVE.uid!==u.uid||!cloudReady) return false;
   Object.assign(SAVE,f); persist();
   const od={op:"admin"}; for(const k of ["pts","owned","xp","eq","best","inv","bx"]) if(k in f) od[k]=(k==="owned")?SAVE.owned.slice():(k==="xp"?(SAVE.xp|0):(k==="inv"?fullInv(SAVE.inv):(k==="bx"?bxFull(SAVE.bx):SAVE[k])));
   od.rev=SAVE.rev|0; const u2=ACC.user;
@@ -2946,7 +2946,7 @@ function adminSetup(){
   const a=isAdminUser(); FD=a; $("admRow").hidden=!adminEmail();
   if(window.YuyeNet) YuyeNet.setToken((ACC.user&&ACC.user.emailVerified)?ACC.token:null);
   if(typeof showBest==="function") showBest();
-  if(a&&rulesNew&&SAVE.uid===ACC.user.uid&&!cloudHasFounder){cloudHasFounder=true;adminOp({owned:SAVE.owned.includes("founder")?SAVE.owned:SAVE.owned.concat(["founder"])});}
+  if(a&&cloudReady&&rulesNew&&SAVE.uid===ACC.user.uid&&!cloudHasFounder){cloudHasFounder=true;adminOp({owned:SAVE.owned.includes("founder")?SAVE.owned:SAVE.owned.concat(["founder"])});}
 }
 function admWhy(){
   const u=ACC.user; if(!u) return "Non hai fatto l'accesso.";
@@ -2968,6 +2968,10 @@ function admWhy(){
    acquisto (prezzo esatto), cambio skin, cambio nome. Se il salvataggio viene alterato, viene rifiutato e ripristinato. */
 const ACC=window.YuyeAccount||{enabled:false,handlers:[]};
 let cloudQ=Promise.resolve(), cloudNick="";
+if(ACC.save){const rawSave=ACC.save; ACC.save=(uid,d)=>{
+  if(!cloudReady&&d&&!["init","probe","claim"].includes(d.op)) return Promise.reject(Object.assign(new Error("not-synced"),{code:"not-synced"}));
+  return rawSave(uid,d);
+};}
 function accMsg(t,ok){const m=$("accMsg");m.textContent=t||"";m.style.color=ok?"var(--good)":"var(--accent)";}
 function errText(e){
   const c=(e&&e.code)||"";
@@ -2999,8 +3003,8 @@ function profRender(){
   if(SAVE.uid!==u.uid){$("accPts").textContent="…";$("profNote").textContent=syncErr?"Account non caricato ("+syncErr+"). Riprovo tra poco.":"Sto caricando il tuo account...";}
 }
 const WELCOME=100, NAME_RE=/^[A-Za-z0-9_.-]{3,14}$/, ADMIN_EMAIL="caielliandrea@gmail.com";
-let syncErr="", syncTries=0, cloudNC=0, cloudClaimed=false, nameConfirm="", cloudHasFounder=false, rulesNew=true, xpOK;
-const BUILD="2026-12-22.4";
+let cloudReady=false, syncErr="", syncTries=0, cloudNC=0, cloudClaimed=false, nameConfirm="", cloudHasFounder=false, rulesNew=true, xpOK;
+const BUILD="2026-12-22.5";
 function applyCloud(c){
   SAVE.bio=String(c.bio||"").slice(0,120); SAVE.av=(typeof c.avatar==="string"&&c.avatar.startsWith("data:image/"))?c.avatar:"";
   SAVE.pts=c.pts|0; SAVE.owned=(Array.isArray(c.owned)?c.owned:[]).filter(id=>SK[id]); if(!SAVE.owned.includes("classic"))SAVE.owned.push("classic");
@@ -3019,6 +3023,7 @@ async function probeRules(){
 async function cloudSync(u){
   try{
     await probeRules();
+    if(SAVE.uid!==u.uid) cloudReady=false;
     if(SAVE.uid&&SAVE.uid!==u.uid) resetLocal();                 // dati di un altro account su questo dispositivo
     const c=await ACC.load(u.uid); let note="";
     if(c){
@@ -3035,7 +3040,7 @@ async function cloudSync(u){
       note="Benvenuto! Hai ricevuto "+WELCOME+" punti gratis"+(carry>0?", più "+carry+" presi dai progressi fatti su questo dispositivo.":".")+(useNick?"":" Il nome scelto non è disponibile: scegline un altro nel profilo.");
     }
     SAVE.uid=u.uid;
-    syncErr=""; syncTries=0;
+    cloudReady=true; syncErr=""; syncTries=0;
     cloudClaimed=false;
     if(rulesNew&&cloudNick&&NAME_RE.test(cloudNick)){                       // account vecchi: prenota il nome attuale se è libero
       try{
@@ -3299,7 +3304,7 @@ $("accDelGo").addEventListener("click",async()=>{
   accMsg("Elimino l'account...",true);
   try{
     await cloudQ; await ACC.deleteMe(pw);
-    resetLocal(); SAVE.nick="";SAVE.bio="";SAVE.av="";SAVE.uid=""; persist();
+    cloudReady=false; resetLocal(); SAVE.nick="";SAVE.bio="";SAVE.av="";SAVE.uid=""; persist();
     $("accDelBox").hidden=true; accRender(); accMsg("Account eliminato. I tuoi dati sono stati cancellati.",true);
   }catch(e){
     const c=e&&e.code;

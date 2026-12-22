@@ -226,6 +226,7 @@ service cloud.firestore {
       allow create: if ok() && stamped() && validInit();
       allow delete: if ok() && notBanned();
       allow update: if request.auth != null && request.auth.token.email_verified == true && isAdmin() && stamped()
+                    && (n().op == 'admin' || n().op == 'adminx')
                     && n().diff(o()).affectedKeys().hasOnly(['pts','owned','eq','best','xp','banned','inv','bx','op','rev','updated']);
       allow update: if ok() && stamped() && notBanned()
                     && ((n().op == 'win' && validWin()) || (n().op == 'race' && validRace())
