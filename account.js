@@ -6,12 +6,12 @@
   if(!cfg||!cfg.apiKey) return;
   A.enabled=true;
   var base="https://www.gstatic.com/firebasejs/10.12.2/";
-  function load(src){return new Promise(function(res,rej){var s=document.createElement("script");s.src=src;s.onload=res;s.onerror=function(){rej(new Error("load failed: "+src))};document.head.appendChild(s);});}
+  function load(src){return new Promise(function(res,rej){var s=document.createElement("script");s.src=src;s.async=false;s.onload=res;s.onerror=function(){rej(new Error("load failed: "+src))};document.head.appendChild(s);});}
   function fire(u,err){A.handlers.forEach(function(h){try{h(u,err)}catch(e){}});}
   A.init=function(){
     if(A.ready) return Promise.resolve();
-    return load(base+"firebase-app-compat.js")
-      .then(function(){return Promise.all([load(base+"firebase-auth-compat.js"),load(base+"firebase-firestore-compat.js")]);})
+    // i tre file si scaricano insieme (async=false li esegue comunque in ordine)
+    return Promise.all([load(base+"firebase-app-compat.js"),load(base+"firebase-auth-compat.js"),load(base+"firebase-firestore-compat.js")])
       .then(function(){
         firebase.initializeApp(cfg);
         A.auth=firebase.auth(); A.db=firebase.firestore(); A.ready=true;

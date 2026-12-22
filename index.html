@@ -325,6 +325,7 @@ if(L!=="it"&&window.CanvasRenderingContext2D){
 }
 })();
 </script>
+<link rel="preconnect" href="https://www.gstatic.com"><link rel="preconnect" href="https://firestore.googleapis.com"><link rel="preconnect" href="https://identitytoolkit.googleapis.com">
 <meta name="theme-color" content="#2a1d7a">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -3000,7 +3001,7 @@ function profRender(){
 }
 const WELCOME=100, NAME_RE=/^[A-Za-z0-9_.-]{3,14}$/, ADMIN_EMAIL="caielliandrea@gmail.com";
 let cloudNC=0, cloudClaimed=false, nameConfirm="", cloudHasFounder=false, rulesNew=true, xpOK;
-const BUILD="2026-12-22.1";
+const BUILD="2026-12-22.2";
 function applyCloud(c){
   SAVE.bio=String(c.bio||"").slice(0,120); SAVE.av=(typeof c.avatar==="string"&&c.avatar.startsWith("data:image/"))?c.avatar:"";
   SAVE.pts=c.pts|0; SAVE.owned=(Array.isArray(c.owned)?c.owned:[]).filter(id=>SK[id]); if(!SAVE.owned.includes("classic"))SAVE.owned.push("classic");
@@ -3018,9 +3019,10 @@ async function probeRules(){
 }
 async function cloudSync(u){
   try{
+    const early=ACC.load(u.uid); early.catch(()=>{});
     await probeRules();
     if(SAVE.uid&&SAVE.uid!==u.uid) resetLocal();                 // dati di un altro account su questo dispositivo
-    const c=await ACC.load(u.uid); let note="";
+    let c; try{c=await early;}catch(e){c=await ACC.load(u.uid);} let note="";
     if(c){
       if(!SAVE.uid&&(SAVE.pts>0||SAVE.owned.length>1)) note="I progressi fatti senza account non si trasferiscono: ho caricato quelli del tuo account.";
       applyCloud(c);
@@ -3036,6 +3038,7 @@ async function cloudSync(u){
     }
     SAVE.uid=u.uid;
     cloudClaimed=false;
+    persistLocal(); showBest(); accRender();   // mostra subito i dati, il controllo del nome continua dopo
     if(rulesNew&&cloudNick&&NAME_RE.test(cloudNick)){                       // account vecchi: prenota il nome attuale se è libero
       try{
         const ow=await ACC.nameOwner(cloudNick);
